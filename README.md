@@ -123,17 +123,26 @@ data/                                  Desktop entry, AppStream metadata and ico
 repomaid/
   __main__.py                          `python -m repomaid` entry point
   app.py                               QApplication setup and CLI entry point
-  window.py                            Main window, folder management and async loading
+  window.py                            Main window lifecycle and folder management
+  header_bar.py                        Header widget with scan button
+  cleanup_settings_bar.py              Cleanup settings and auto clean widget
+  empty_state_widget.py                Empty state placeholder widget
+  repository_tree_view.py              Repository tree view widget
+  cleanup_actions.py                   Cleanup settings, dialog and repository actions
+  cleanup_confirm_dialog.py            Scrollable cleanup confirmation dialog
+  workers.py                           Background scan and size workers
   model.py                             Qt tree model for folders and repositories
   config.py                            Persistent folders and cleanup settings
+  cache.py                             Unified cache for tree and repository metadata
   cleanup.py                           Dependency and repository cleanup logic
-  cleanup_confirm_dialog.py            Scrollable cleanup confirmation dialog
-  i18n.py                              Gettext localization support
-  locale/                              Chinese gettext catalogs (.po sources)
+  trash.py                             Freedesktop trash integration
   git.py                               Uncommitted/unpushed Git status detection
   languages.py                         Programming language detection by extension
   repositories.py                      Git repository discovery and sizing
-  resources.py                         Icon lookup with source fallback
+  theme.py                             Linux theme-aware warning and error colors
+  i18n.py                              Gettext localization support
+  locale/                              Chinese gettext catalogs (.po sources)
+  resources.py                         Linux theme icon lookup
 tests/                                 Pytest suite
 ```
 

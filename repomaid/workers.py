@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QRunnable, Signal
+
+from repomaid import languages, repositories
+from repomaid.cache import Cache, CacheEntry, repository_signature
+from repomaid.git import get_repository_status
+from repomaid.repositories import (
+    Repository,
+    RepositoryFolder,
+    RepositoryNode,
+    scan_folder_tree,
+)
+
+
+def apply_cached_metadata(node: RepositoryNode, cache: Cache) -> RepositoryNode:
+    if isinstance(node, Repository):
+        cached = cache.lookup(node.path)
+        if cached is None:
+            return node
+        return replace(
+            node,
+            size=cached.size,
+            deps_size=cached.deps_size,
+            language=cached.language,
+        )
+    return RepositoryFolder(
+        node.path,
+        tuple(apply_cached_metadata(child, cache) for child in node.children),
+    )
+
+
+class SizeSignals(QObject):
+    size_ready = Signal(int, str, int, int, int, int, int, str, str)
+
+
+class SizeWorker(QRunnable):
+    def __init__(
+        self,
+        signals: SizeSignals,
+        generation: int,
+        path: Path,
+        *,
+        cached: CacheEntry | None = None,
+    ) -> None:
+        super().__init__()
+        self.setAutoDelete(True)
+        self._signals = signals
+        self._generation = generation
+        self._path = path
+        self._cached = cached
+
+    def run(self) -> None:
+        signature = repository_signature(self._path)
+        cached = self._cached
+        if cached is not None and cached.signature and cached.signature == signature:
+            size = cached.size
+            deps_size = cached.deps_size
+            language = cached.language
+            from_cache = 1
+        else:
+            size = repositories.directory_size(self._path)
+            deps_size = repositories.dependencies_size(self._path)
+            language = languages.detect_main_language(self._path)
+            from_cache = 0
+        status = get_repository_status(self._path)
+        self._signals.size_ready.emit(
+            self._generation,
+            str(self._path),
+            size,
+            deps_size,
+            int(status.uncommitted),
+            int(status.unpushed),
+            from_cache,
+            language,
+            signature,
+        )
+
+
+class ScanSignals(QObject):
+    scan_ready = Signal(int, object)
+
+
+class ScanWorker(QRunnable):
+    def __init__(
+        self,
+        signals: ScanSignals,
+        generation: int,
+        folders: list[Path],
+        cache: Cache,
+        *,
+        scan: Callable[..., RepositoryNode] = scan_folder_tree,
+    ) -> None:
+        super().__init__()
+        self.setAutoDelete(True)
+        self._signals = signals
+        self._generation = generation
+        self._folders = folders
+        self._cache = cache
+        self._scan = scan
+
+    def run(self) -> None:
+        nodes: list[RepositoryNode] = []
+        for folder in self._folders:
+            try:
+                node = self._scan(folder, include_size=False)
+            except OSError:
+                continue
+            nodes.append(apply_cached_metadata(node, self._cache))
+        self._signals.scan_ready.emit(self._generation, nodes)
