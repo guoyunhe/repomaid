@@ -1,18 +1,16 @@
 from __future__ import annotations
 
-import ast
 import gettext
-import io
 import os
-import struct
 from pathlib import Path
 
 from repomaid import APP_ID
 
 DOMAIN = APP_ID
-LOCALE_DIR = Path(__file__).resolve().parent / "locale"
+_PACKAGE_LOCALE_DIR = Path(__file__).resolve().parent / "locale"
+_SOURCE_LOCALE_DIR = Path(__file__).resolve().parent.parent / "po"
+LOCALE_DIR = _PACKAGE_LOCALE_DIR if _PACKAGE_LOCALE_DIR.is_dir() else _SOURCE_LOCALE_DIR
 SUPPORTED_LANGUAGES = ("zh_CN", "zh_TW")
-
 _ENV_VARS = ("REPOMAID_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
 
 _translation: gettext.NullTranslations = gettext.NullTranslations()
@@ -60,6 +58,18 @@ def _detect_language() -> str | None:
     return None
 
 
+def _load_catalog(code: str) -> gettext.NullTranslations:
+    try:
+        return gettext.translation(
+            DOMAIN,
+            localedir=str(LOCALE_DIR),
+            languages=[code],
+            fallback=True,
+        )
+    except OSError:
+        return gettext.NullTranslations()
+
+
 def set_language(language: str | None = None) -> str:
     global _language, _manual_language, _last_env_snapshot, _translation
 
@@ -87,134 +97,6 @@ def refresh() -> str:
 
 def current_language() -> str:
     return _language
-
-
-def _unquote_po_string(value: str) -> str:
-    value = value.strip()
-    try:
-        parsed = ast.literal_eval(value)
-    except (SyntaxError, ValueError):
-        return value.strip('"')
-    return parsed if isinstance(parsed, str) else ""
-
-
-def _parse_po(path: Path) -> list[tuple[str, str]]:
-    entries: list[tuple[str, str]] = []
-    msgid_parts: list[str] = []
-    msgstr_parts: list[str] = []
-    state: str | None = None
-
-    def flush() -> None:
-        nonlocal state
-        if msgid_parts or msgstr_parts:
-            entries.append(("".join(msgid_parts), "".join(msgstr_parts)))
-        msgid_parts.clear()
-        msgstr_parts.clear()
-        state = None
-
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line:
-            flush()
-            continue
-        if line.startswith("#"):
-            continue
-        if line.startswith("msgid "):
-            if msgid_parts or msgstr_parts:
-                flush()
-            msgid_parts.append(_unquote_po_string(line[6:]))
-            state = "id"
-        elif line.startswith("msgstr "):
-            msgstr_parts.append(_unquote_po_string(line[7:]))
-            state = "str"
-        elif line.startswith('"'):
-            if state == "id":
-                msgid_parts.append(_unquote_po_string(line))
-            elif state == "str":
-                msgstr_parts.append(_unquote_po_string(line))
-    flush()
-    return entries
-
-
-def _compile_mo(entries: list[tuple[str, str]]) -> bytes:
-    pairs = sorted(
-        (
-            (msgid.encode("utf-8"), msgstr.encode("utf-8"))
-            for msgid, msgstr in entries
-            if msgid or msgstr
-        ),
-        key=lambda pair: pair[0],
-    )
-    count = len(pairs)
-    originals_offset = 7 * 4
-    translations_offset = originals_offset + 8 * count
-    strings_offset = translations_offset + 8 * count
-
-    original_blob = bytearray()
-    original_table: list[tuple[int, int]] = []
-    for msgid, _msgstr in pairs:
-        original_table.append((len(msgid), strings_offset + len(original_blob)))
-        original_blob.extend(msgid)
-        original_blob.append(0)
-
-    translations_start = strings_offset + len(original_blob)
-    translation_blob = bytearray()
-    translation_table: list[tuple[int, int]] = []
-    for _msgid, msgstr in pairs:
-        translation_table.append((len(msgstr), translations_start + len(translation_blob)))
-        translation_blob.extend(msgstr)
-        translation_blob.append(0)
-
-    header = struct.pack(
-        "<IIIIIII",
-        0x950412DE,
-        0,
-        count,
-        originals_offset,
-        translations_offset,
-        0,
-        0,
-    )
-    original_table_bytes = b"".join(
-        struct.pack("<II", length, offset) for length, offset in original_table
-    )
-    translation_table_bytes = b"".join(
-        struct.pack("<II", length, offset) for length, offset in translation_table
-    )
-    return (
-        header
-        + original_table_bytes
-        + translation_table_bytes
-        + bytes(original_blob)
-        + bytes(translation_blob)
-    )
-
-
-def _translation_from_po(path: Path) -> gettext.NullTranslations:
-    try:
-        data = _compile_mo(_parse_po(path))
-        return gettext.GNUTranslations(io.BytesIO(data))
-    except (OSError, UnicodeError, struct.error, EOFError):
-        return gettext.NullTranslations()
-
-
-def _load_catalog(code: str) -> gettext.NullTranslations:
-    catalog_dir = LOCALE_DIR / code / "LC_MESSAGES"
-    mo_path = catalog_dir / f"{DOMAIN}.mo"
-    if mo_path.is_file():
-        try:
-            return gettext.translation(
-                DOMAIN,
-                localedir=str(LOCALE_DIR),
-                languages=[code],
-                fallback=True,
-            )
-        except OSError:
-            pass
-    po_path = catalog_dir / f"{DOMAIN}.po"
-    if po_path.is_file():
-        return _translation_from_po(po_path)
-    return gettext.NullTranslations()
 
 
 def _ensure_language() -> None:

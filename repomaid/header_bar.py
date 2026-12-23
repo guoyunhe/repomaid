@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QPalette
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from repomaid import APP_DESCRIPTION, APP_NAME
+from repomaid import APP_NAME
 from repomaid.i18n import _
 from repomaid.resources import app_icon, folder_open_icon
 
@@ -27,7 +27,9 @@ class HeaderBar(QWidget):
         title_font.setWeight(QFont.Weight.DemiBold)
         title.setFont(title_font)
 
-        subtitle = QLabel(_(APP_DESCRIPTION), self)
+        subtitle = QLabel(
+            _("Keep local Git repositories spotless by sweeping away stale projects."), self
+        )
         subtitle.setWordWrap(True)
         subtitle.setForegroundRole(QPalette.ColorRole.PlaceholderText)
 

@@ -1,0 +1,309 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: me.guoyunhe.repomaid\n"
+"Report-Msgid-Bugs-To: https://github.com/guoyunhe/repomaid/issues\n"
+"POT-Creation-Date: 2026-12-23 21:41+0800\n"
+"PO-Revision-Date: 2026-12-23 21:45+0800\n"
+"Last-Translator: Guo Yunhe <i@guoyunhe.me>\n"
+"Language-Team: Chinese\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: repomaid/model.py
+msgid "Yes"
+msgstr "是"
+
+#: repomaid/model.py
+#, python-brace-format
+msgid "{size} bytes"
+msgstr "{size} 位元組"
+
+#: repomaid/model.py
+msgid "Has uncommitted changes"
+msgstr "有未提交的變更"
+
+#: repomaid/model.py
+msgid "Has local commits not pushed to remote"
+msgstr "有尚未推送到遠端的本機提交"
+
+#: repomaid/model.py
+msgid "Name"
+msgstr "名稱"
+
+#: repomaid/model.py
+msgid "Size"
+msgstr "大小"
+
+#: repomaid/model.py
+msgid "Last Modified"
+msgstr "最後修改"
+
+#: repomaid/model.py
+msgid "Deps"
+msgstr "相依性"
+
+#: repomaid/model.py
+msgid "Uncommitted"
+msgstr "未提交"
+
+#: repomaid/model.py
+msgid "Unpushed"
+msgstr "未推送"
+
+#: repomaid/model.py
+msgid "Language"
+msgstr "語言"
+
+#: repomaid/cleanup.py repomaid/cleanup_confirm_dialog.py
+#, python-brace-format
+msgid "Estimated space to free: {size}"
+msgstr "預計釋放空間：{size}"
+
+#: repomaid/cleanup.py
+#, python-brace-format
+msgid "Repositories to delete ({count}):"
+msgstr "將刪除的儲存庫（{count}）："
+
+#: repomaid/cleanup.py
+#, python-brace-format
+msgid "Dependencies to clean ({count}):"
+msgstr "將清理相依性的儲存庫（{count}）："
+
+#: repomaid/cleanup_confirm_dialog.py repomaid/cleanup_actions.py
+msgid "Confirm Auto Clean"
+msgstr "確認自動清理"
+
+#: repomaid/cleanup_confirm_dialog.py repomaid/cleanup_actions.py
+msgid "Proceed with cleanup?"
+msgstr "是否繼續清理？"
+
+#: repomaid/cleanup_confirm_dialog.py
+msgid "Cancel"
+msgstr "取消"
+
+#: repomaid/cleanup_confirm_dialog.py
+msgid "Clean"
+msgstr "清理"
+
+#: repomaid/window.py repomaid/header_bar.py
+msgid "Scan Folder…"
+msgstr "掃描資料夾…"
+
+#: repomaid/window.py
+msgid "Rescan Folders"
+msgstr "重新掃描資料夾"
+
+#: repomaid/window.py
+msgid "Remove Selected Folder"
+msgstr "移除選取的資料夾"
+
+#: repomaid/window.py
+msgid "Quit"
+msgstr "結束"
+
+#: repomaid/window.py
+msgid "Sort by Name"
+msgstr "依名稱排序"
+
+#: repomaid/window.py
+msgid "Sort by Size"
+msgstr "依大小排序"
+
+#: repomaid/window.py
+msgid "Sort by Last Modified"
+msgstr "依最後修改時間排序"
+
+#: repomaid/window.py
+msgid "Sort by Dependencies"
+msgstr "依相依性大小排序"
+
+#: repomaid/window.py
+msgid "Sort by Uncommitted"
+msgstr "依未提交狀態排序"
+
+#: repomaid/window.py
+msgid "Sort by Unpushed"
+msgstr "依未推送狀態排序"
+
+#: repomaid/window.py
+msgid "Sort by Language"
+msgstr "依語言排序"
+
+#: repomaid/window.py
+msgid "&View"
+msgstr "檢視(&V)"
+
+#: repomaid/window.py
+#, python-brace-format
+msgid "About {app_name}"
+msgstr "關於 {app_name}"
+
+#: repomaid/window.py
+msgid "&File"
+msgstr "檔案(&F)"
+
+#: repomaid/window.py
+msgid "&Help"
+msgstr "說明(&H)"
+
+#: repomaid/window.py
+msgid "Scan for Git repositories"
+msgstr "掃描 Git 儲存庫"
+
+#: repomaid/window.py
+msgid "Scan failed"
+msgstr "掃描失敗"
+
+#: repomaid/window.py
+#, python-brace-format
+msgid "Not a directory: {folder}"
+msgstr "不是資料夾：{folder}"
+
+#: repomaid/window.py
+msgid "Add Folder…"
+msgstr "新增資料夾…"
+
+#: repomaid/window.py
+msgid "folder"
+msgstr "資料夾"
+
+#: repomaid/window.py
+msgid "folders"
+msgstr "資料夾"
+
+#: repomaid/window.py repomaid/cleanup_actions.py
+msgid "repository"
+msgstr "儲存庫"
+
+#: repomaid/window.py repomaid/cleanup_actions.py
+msgid "repositories"
+msgstr "儲存庫"
+
+#: repomaid/window.py
+#, python-brace-format
+msgid "Found {repository_count} {repo_noun} in {folder_count} {folder_noun}"
+msgstr "在 {folder_count} {folder_noun} 中找到 {repository_count} {repo_noun}"
+
+#: repomaid/window.py
+msgid "Choose a folder to scan for Git repositories."
+msgstr "選擇一個資料夾以掃描 Git 儲存庫。"
+
+#: repomaid/window.py repomaid/header_bar.py
+msgid "Keep local Git repositories spotless by sweeping away stale projects."
+msgstr "清理陳舊專案，讓你的本機 Git 儲存庫保持整潔。"
+
+#: repomaid/window.py
+#, python-brace-format
+msgid "Application ID: {app_id}"
+msgstr "應用程式 ID：{app_id}"
+
+#: repomaid/cleanup_actions.py
+msgid "Nothing to clean"
+msgstr "沒有需要清理的內容"
+
+#: repomaid/cleanup_actions.py
+msgid "Cleanup cancelled"
+msgstr "已取消清理"
+
+#: repomaid/cleanup_actions.py
+#, python-brace-format
+msgid "cleaned dependencies in {count} {noun}"
+msgstr "已清理 {count} 個{noun}的相依性"
+
+#: repomaid/cleanup_actions.py
+#, python-brace-format
+msgid "removed {count} {noun}"
+msgstr "已刪除 {count} 個{noun}"
+
+#: repomaid/cleanup_actions.py
+#, python-brace-format
+msgid "{count} failed"
+msgstr "失敗 {count} 個"
+
+#: repomaid/cleanup_actions.py
+#, python-brace-format
+msgid "Auto clean: {details}"
+msgstr "自動清理：{details}"
+
+#: repomaid/cleanup_actions.py
+msgid "Open Repository"
+msgstr "開啟儲存庫"
+
+#: repomaid/cleanup_actions.py
+msgid "Clean Dependencies"
+msgstr "清理相依性"
+
+#: repomaid/cleanup_actions.py
+msgid "Delete Repository"
+msgstr "刪除儲存庫"
+
+#: repomaid/cleanup_actions.py
+msgid "Remove Folder"
+msgstr "移除資料夾"
+
+#: repomaid/cleanup_actions.py
+#, python-brace-format
+msgid "Failed to clean dependencies: {error}"
+msgstr "清理相依性失敗：{error}"
+
+#: repomaid/cleanup_actions.py
+#, python-brace-format
+msgid "Cleaned dependencies in {path}"
+msgstr "已清理 {path} 的相依性"
+
+#: repomaid/cleanup_actions.py
+#, python-brace-format
+msgid "Failed to delete repository: {error}"
+msgstr "刪除儲存庫失敗：{error}"
+
+#: repomaid/cleanup_actions.py
+#, python-brace-format
+msgid "Moved repository to trash: {path}"
+msgstr "已將儲存庫移至回收桶：{path}"
+
+#: repomaid/header_bar.py
+msgid "Add folder to scan for Git repositories"
+msgstr "新增要掃描 Git 儲存庫的資料夾"
+
+#: repomaid/cleanup_settings_bar.py
+msgid "Dependency cleanup:"
+msgstr "相依性清理："
+
+#: repomaid/cleanup_settings_bar.py
+msgid " days"
+msgstr " 天"
+
+#: repomaid/cleanup_settings_bar.py
+msgid "Dependency cleanup time in days"
+msgstr "相依性清理時間（天）"
+
+#: repomaid/cleanup_settings_bar.py
+msgid "Repository cleanup:"
+msgstr "儲存庫清理："
+
+#: repomaid/cleanup_settings_bar.py
+msgid "Repository cleanup time in days"
+msgstr "儲存庫清理時間（天）"
+
+#: repomaid/cleanup_settings_bar.py
+msgid "Auto Clean"
+msgstr "自動清理"
+
+#: repomaid/cleanup_settings_bar.py
+msgid "Clean stale dependencies and repositories"
+msgstr "清理過期相依性和儲存庫"
+
+#: repomaid/empty_state_widget.py
+msgid "No repositories yet"
+msgstr "還沒有儲存庫"
+
+#: repomaid/empty_state_widget.py
+msgid "Choose a folder and Repo Maid will look for Git repositories inside it."
+msgstr "選擇一個資料夾，Repo Maid 會在其中尋找 Git 儲存庫。"
+
+#: repomaid/repository_tree_view.py
+msgid "Folders and Git repositories"
+msgstr "資料夾和 Git 儲存庫"

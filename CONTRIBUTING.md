@@ -22,6 +22,8 @@ GitHub raw URLs under `data/screenshots/`.
 
 ## Development
 
+The development setup requires the GNU gettext tools (`xgettext`, `msgmerge`, `msgfmt`).
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -34,6 +36,14 @@ Run the application:
 repo-maid
 # or
 python -m repomaid
+```
+
+Update translation catalogs from source strings and compile `.mo` files:
+
+```bash
+make          # extract messages, update .po files, and compile .mo files
+make po       # only update .po files from source strings
+make mo       # only compile .po files to .mo
 ```
 
 Run linting and tests:
@@ -53,12 +63,16 @@ appstreamcli validate --no-net data/me.guoyunhe.repomaid.metainfo.xml
 
 ## Packaging
 
+Compile translation catalogs first, then build:
+
 ```bash
+make
 python -m build
 ```
 
-This produces a source distribution and a wheel in `dist/`. The wheel installs
-the `repo-maid` executable plus the desktop entry, AppStream metadata and icon.
+This produces a source distribution and a wheel in `dist/`. The wheel installs the
+compiled `.mo` translation catalogs together with the `repo-maid` executable, desktop
+entry, AppStream metadata and icon.
 
 For a per-user menu entry from a source checkout:
 
@@ -75,7 +89,9 @@ Make sure the `repo-maid` executable is available in `PATH` (for example
 
 ```text
 CONTRIBUTING.md                        Contribution and development guide
+Makefile                               Update .po catalogs and compile .mo files
 data/                                  Desktop entry, AppStream metadata, icon and screenshots
+po/                                    Chinese gettext catalogs (.po sources and compiled .mo files)
 repomaid/
   __main__.py                          `python -m repomaid` entry point
   app.py                               QApplication setup and CLI entry point
@@ -97,7 +113,6 @@ repomaid/
   repositories.py                      Git repository discovery and sizing
   theme.py                             Linux theme-aware warning and error colors
   i18n.py                              Gettext localization support
-  locale/                              Chinese gettext catalogs (.po sources)
   resources.py                         Linux theme icon lookup
 tests/                                 Pytest suite
 ```

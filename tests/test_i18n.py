@@ -16,6 +16,11 @@ def test_translation_catalogs_use_application_id() -> None:
     assert i18n.LOCALE_DIR.joinpath("zh_TW", "LC_MESSAGES", f"{APP_ID}.po").is_file()
 
 
+def test_runtime_loading_uses_compiled_mo_catalogs() -> None:
+    assert i18n.LOCALE_DIR.joinpath("zh_CN", "LC_MESSAGES", f"{APP_ID}.mo").is_file()
+    assert i18n.LOCALE_DIR.joinpath("zh_TW", "LC_MESSAGES", f"{APP_ID}.mo").is_file()
+
+
 def test_normalize_language() -> None:
     assert normalize_language("zh_CN.UTF-8") == "zh_CN"
     assert normalize_language("zh-Hans-CN") == "zh_CN"

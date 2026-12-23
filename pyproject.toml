@@ -46,7 +46,9 @@ dev = [
 include = [
   "/CHANGELOG.md",
   "/CONTRIBUTING.md",
+  "/Makefile",
   "/data",
+  "/po",
   "/repomaid",
   "/tests",
   "/LICENSE",
@@ -56,6 +58,10 @@ include = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["repomaid"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"po/zh_CN/LC_MESSAGES/me.guoyunhe.repomaid.mo" = "repomaid/locale/zh_CN/LC_MESSAGES/me.guoyunhe.repomaid.mo"
+"po/zh_TW/LC_MESSAGES/me.guoyunhe.repomaid.mo" = "repomaid/locale/zh_TW/LC_MESSAGES/me.guoyunhe.repomaid.mo"
 
 [tool.hatch.build.targets.wheel.shared-data]
 "data/me.guoyunhe.repomaid.desktop" = "share/applications/me.guoyunhe.repomaid.desktop"

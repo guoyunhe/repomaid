@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__
+from repomaid import APP_ID, APP_NAME, __version__
 from repomaid.cache import Cache
 from repomaid.cleanup_actions import CleanupActionsMixin
 from repomaid.cleanup_settings_bar import CleanupSettingsBar
@@ -384,6 +384,6 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
             self,
             _("About {app_name}").format(app_name=APP_NAME),
             f"<h3>{APP_NAME} {__version__}</h3>"
-            f"<p>{_(APP_DESCRIPTION)}</p>"
+            f"<p>{_('Keep local Git repositories spotless by sweeping away stale projects.')}</p>"
             f"<p>{_('Application ID: {app_id}').format(app_id=APP_ID)}</p>",
         )
