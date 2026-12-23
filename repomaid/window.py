@@ -1,13 +1,33 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
-from PySide6.QtCore import QModelIndex, QPoint, QStandardPaths, Qt, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QFont, QKeySequence, QPalette
+from PySide6.QtCore import (
+    QModelIndex,
+    QObject,
+    QPoint,
+    QRunnable,
+    QStandardPaths,
+    Qt,
+    QThreadPool,
+    QUrl,
+    Signal,
+    Slot,
+)
+from PySide6.QtGui import (
+    QAction,
+    QCloseEvent,
+    QDesktopServices,
+    QFont,
+    QKeySequence,
+    QPalette,
+)
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QMainWindow,
     QMenu,
@@ -20,11 +40,28 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__
+from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__, repositories
 from repomaid.config import Config, normalize_folder
 from repomaid.model import RepositoryTreeModel
 from repomaid.repositories import RepositoryNode, count_repositories, scan_folder_tree
 from repomaid.resources import app_icon
+
+
+class _SizeSignals(QObject):
+    size_ready = Signal(int, str, int)
+
+
+class _SizeWorker(QRunnable):
+    def __init__(self, signals: _SizeSignals, generation: int, path: Path) -> None:
+        super().__init__()
+        self.setAutoDelete(True)
+        self._signals = signals
+        self._generation = generation
+        self._path = path
+
+    def run(self) -> None:
+        size = repositories.directory_size(self._path)
+        self._signals.size_ready.emit(self._generation, str(self._path), size)
 
 
 class MainWindow(QMainWindow):
@@ -37,6 +74,11 @@ class MainWindow(QMainWindow):
         super().__init__(parent)
         self._config = config if config is not None else Config()
         self._model = RepositoryTreeModel(self)
+        self._size_signals = _SizeSignals()
+        self._size_signals.size_ready.connect(self._on_size_ready)
+        self._size_generation = 0
+        self._thread_pool = QThreadPool(self)
+        self._thread_pool.setMaxThreadCount(max(2, min(8, os.cpu_count() or 2)))
 
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(app_icon())
@@ -120,7 +162,17 @@ class MainWindow(QMainWindow):
 
         self._tree_view = QTreeView(self)
         self._tree_view.setModel(self._model)
-        self._tree_view.setHeaderHidden(True)
+        self._tree_view.setHeaderHidden(False)
+        self._tree_view.setSortingEnabled(True)
+        self._tree_view.sortByColumn(RepositoryTreeModel.NameColumn, Qt.SortOrder.AscendingOrder)
+        header = self._tree_view.header()
+        header.setSectionResizeMode(RepositoryTreeModel.NameColumn, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(
+            RepositoryTreeModel.SizeColumn, QHeaderView.ResizeMode.ResizeToContents
+        )
+        header.setSectionResizeMode(
+            RepositoryTreeModel.ModifiedColumn, QHeaderView.ResizeMode.ResizeToContents
+        )
         self._tree_view.setAlternatingRowColors(True)
         self._tree_view.setSelectionBehavior(QTreeView.SelectionBehavior.SelectRows)
         self._tree_view.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
@@ -163,6 +215,27 @@ class MainWindow(QMainWindow):
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         quit_action.triggered.connect(self.close)
 
+        sort_name_action = QAction("Sort by Name", self)
+        sort_name_action.triggered.connect(
+            lambda _checked=False: self._tree_view.sortByColumn(
+                RepositoryTreeModel.NameColumn, Qt.SortOrder.AscendingOrder
+            )
+        )
+
+        sort_size_action = QAction("Sort by Size", self)
+        sort_size_action.triggered.connect(
+            lambda _checked=False: self._tree_view.sortByColumn(
+                RepositoryTreeModel.SizeColumn, Qt.SortOrder.DescendingOrder
+            )
+        )
+
+        sort_modified_action = QAction("Sort by Last Modified", self)
+        sort_modified_action.triggered.connect(
+            lambda _checked=False: self._tree_view.sortByColumn(
+                RepositoryTreeModel.ModifiedColumn, Qt.SortOrder.DescendingOrder
+            )
+        )
+
         about_action = QAction(f"About {APP_NAME}", self)
         about_action.triggered.connect(self._show_about)
 
@@ -172,6 +245,11 @@ class MainWindow(QMainWindow):
         file_menu.addAction(remove_action)
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
+
+        view_menu = self.menuBar().addMenu("&View")
+        view_menu.addAction(sort_name_action)
+        view_menu.addAction(sort_size_action)
+        view_menu.addAction(sort_modified_action)
 
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction(about_action)
@@ -184,10 +262,8 @@ class MainWindow(QMainWindow):
 
     def scan_folder(self, folder: Path) -> None:
         folder = normalize_folder(folder)
-        try:
-            scan_folder_tree(folder)
-        except OSError as error:
-            QMessageBox.warning(self, "Scan failed", str(error))
+        if not folder.is_dir():
+            QMessageBox.warning(self, "Scan failed", f"Not a directory: {folder}")
             return
 
         self._config.add_folder(folder)
@@ -206,12 +282,15 @@ class MainWindow(QMainWindow):
         nodes: list[RepositoryNode] = []
         for folder in self._config.folders:
             try:
-                nodes.append(scan_folder_tree(folder))
+                nodes.append(scan_folder_tree(folder, include_size=False))
             except OSError:
                 continue
         return nodes
 
     def _refresh_folders(self) -> None:
+        self._size_generation += 1
+        generation = self._size_generation
+        self._thread_pool.clear()
         nodes = self._scan_remembered_folders()
         self._model.set_folders(nodes)
         has_folders = bool(nodes)
@@ -221,6 +300,10 @@ class MainWindow(QMainWindow):
 
         if has_folders:
             self._tree_view.expandAll()
+            for repository in self._model.repositories():
+                self._thread_pool.start(
+                    _SizeWorker(self._size_signals, generation, repository.path)
+                )
             repository_count = count_repositories(nodes)
             folder_count = len(nodes)
             folder_noun = "folder" if folder_count == 1 else "folders"
@@ -231,6 +314,17 @@ class MainWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Choose a folder to scan for Git repositories.")
 
+    @Slot(int, str, int)
+    def _on_size_ready(self, generation: int, path: str, size: int) -> None:
+        if generation != self._size_generation:
+            return
+        self._model.update_repository_size(path, size)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        self._size_generation += 1
+        self._thread_pool.clear()
+        super().closeEvent(event)
+
     def _show_context_menu(self, position: QPoint) -> None:
         index = self._tree_view.indexAt(position)
         if not index.isValid():
@@ -239,12 +333,12 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         if self._model.repository_at(index) is not None:
             open_action = menu.addAction("Open Repository")
-            open_action.triggered.connect(lambda: self._open_repository(index))
+            open_action.triggered.connect(lambda _checked=False: self._open_repository(index))
 
         root_path = self._model.root_path_at(index)
         if root_path is not None:
             remove_action = menu.addAction("Remove Folder")
-            remove_action.triggered.connect(lambda: self.remove_folder(root_path))
+            remove_action.triggered.connect(lambda _checked=False: self.remove_folder(root_path))
         menu.exec(self._tree_view.viewport().mapToGlobal(position))
 
     def _remove_selected(self) -> None:

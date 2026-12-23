@@ -1,15 +1,32 @@
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QAbstractItemModel, QAbstractListModel, QModelIndex, QObject, Qt
 
-from repomaid.repositories import Repository, RepositoryNode
+from repomaid.repositories import Repository, RepositoryNode, format_size
+
+
+def format_modified_at(modified_at: datetime | None) -> str:
+    if modified_at is None:
+        return ""
+    return modified_at.strftime("%Y-%m-%d %H:%M")
 
 
 class _TreeNode:
-    __slots__ = ("children", "name", "parent", "path", "repository", "row")
+    __slots__ = (
+        "children",
+        "modified_at",
+        "name",
+        "parent",
+        "path",
+        "repository",
+        "row",
+        "size",
+    )
 
     def __init__(
         self,
@@ -17,6 +34,8 @@ class _TreeNode:
         name: str,
         repository: Repository | None,
         parent: _TreeNode | None,
+        size: int = 0,
+        modified_at: datetime | None = None,
     ) -> None:
         self.path = path
         self.name = name
@@ -24,6 +43,8 @@ class _TreeNode:
         self.parent = parent
         self.children: list[_TreeNode] = []
         self.row = 0
+        self.size = size
+        self.modified_at = modified_at
 
     @property
     def is_folder(self) -> bool:
@@ -32,37 +53,67 @@ class _TreeNode:
 
 def _build_node(node: RepositoryNode, parent: _TreeNode | None = None) -> _TreeNode:
     if isinstance(node, Repository):
-        return _TreeNode(node.path, node.name, node, parent)
+        return _TreeNode(
+            node.path,
+            node.name,
+            node,
+            parent,
+            node.size,
+            node.modified_at,
+        )
 
     tree_node = _TreeNode(node.path, node.name, None, parent)
     tree_node.children = [_build_node(child, tree_node) for child in node.children]
     for row, child in enumerate(tree_node.children):
         child.row = row
+    tree_node.size = sum(child.size for child in tree_node.children)
+    modified_dates = [
+        child.modified_at for child in tree_node.children if child.modified_at is not None
+    ]
+    tree_node.modified_at = max(modified_dates) if modified_dates else None
     return tree_node
 
 
 class RepositoryTreeModel(QAbstractItemModel):
+    NameColumn = 0
+    SizeColumn = 1
+    ModifiedColumn = 2
+    Columns = (NameColumn, SizeColumn, ModifiedColumn)
+
     RepositoryRole = Qt.ItemDataRole.UserRole + 1
     PathRole = Qt.ItemDataRole.UserRole + 2
     IsRepositoryRole = Qt.ItemDataRole.UserRole + 3
+    SizeRole = Qt.ItemDataRole.UserRole + 4
+    ModifiedRole = Qt.ItemDataRole.UserRole + 5
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._roots: list[_TreeNode] = []
+        self._repository_nodes: dict[Path, _TreeNode] = {}
+        self._sort_column = self.NameColumn
+        self._sort_order = Qt.SortOrder.AscendingOrder
+
+    @property
+    def sort_column(self) -> int:
+        return self._sort_column
+
+    @property
+    def sort_order(self) -> Qt.SortOrder:
+        return self._sort_order
 
     def columnCount(self, parent: QModelIndex | None = None) -> int:
-        return 1
+        return len(self.Columns)
 
     def rowCount(self, parent: QModelIndex | None = None) -> int:
         if parent is None or not parent.isValid():
             return len(self._roots)
         node = parent.internalPointer()
-        if parent.column() > 0 or not isinstance(node, _TreeNode):
+        if not isinstance(node, _TreeNode):
             return 0
         return len(node.children)
 
     def index(self, row: int, column: int, parent: QModelIndex | None = None) -> QModelIndex:
-        if column != 0 or row < 0:
+        if column not in self.Columns or row < 0:
             return QModelIndex()
 
         if parent is None or not parent.isValid():
@@ -81,7 +132,7 @@ class RepositoryTreeModel(QAbstractItemModel):
         node = index.internalPointer()
         if not isinstance(node, _TreeNode) or node.parent is None:
             return QModelIndex()
-        return self.createIndex(node.row, 0, node.parent)
+        return self.createIndex(node.row, self.NameColumn, node.parent)
 
     def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
         if not index.isValid():
@@ -91,29 +142,177 @@ class RepositoryTreeModel(QAbstractItemModel):
             return None
 
         if role == Qt.ItemDataRole.DisplayRole:
+            if index.column() == self.SizeColumn:
+                return format_size(node.size)
+            if index.column() == self.ModifiedColumn:
+                return format_modified_at(node.modified_at)
             return node.name
         if role == Qt.ItemDataRole.ToolTipRole:
+            if index.column() == self.SizeColumn:
+                return f"{node.size:,} bytes"
+            if index.column() == self.ModifiedColumn:
+                if node.modified_at is None:
+                    return ""
+                return node.modified_at.isoformat(sep=" ", timespec="seconds")
             return str(node.path)
+        if role == Qt.ItemDataRole.TextAlignmentRole and index.column() == self.SizeColumn:
+            return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         if role == self.RepositoryRole:
             return node.repository
         if role == self.PathRole:
             return node.path
         if role == self.IsRepositoryRole:
             return node.repository is not None
+        if role == self.SizeRole:
+            return node.size
+        if role == self.ModifiedRole:
+            return node.modified_at
+        return None
+
+    def headerData(
+        self,
+        section: int,
+        orientation: Qt.Orientation,
+        role: int = Qt.ItemDataRole.DisplayRole,
+    ) -> Any:
+        if orientation != Qt.Orientation.Horizontal:
+            return None
+        if role == Qt.ItemDataRole.DisplayRole:
+            if section == self.NameColumn:
+                return "Name"
+            if section == self.SizeColumn:
+                return "Size"
+            if section == self.ModifiedColumn:
+                return "Last Modified"
+        if role == Qt.ItemDataRole.TextAlignmentRole and section == self.SizeColumn:
+            return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         return None
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlag:
         flags = super().flags(index)
         if index.isValid():
             return flags | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
-        return flags | Qt.ItemFlag.ItemIsDropEnabled
+        return flags
 
     def set_folders(self, folders: list[RepositoryNode]) -> None:
         self.beginResetModel()
         self._roots = [_build_node(folder) for folder in folders]
-        for row, node in enumerate(self._roots):
-            node.row = row
+        self._repository_nodes = {}
+
+        def register(node: _TreeNode) -> None:
+            if node.repository is not None:
+                self._repository_nodes[node.path] = node
+            for child in node.children:
+                register(child)
+
+        for root in self._roots:
+            register(root)
+        self._apply_sort()
         self.endResetModel()
+
+    def update_repository_size(self, path: Path | str, size: int) -> bool:
+        repository_path = Path(path)
+        node = self._repository_nodes.get(repository_path)
+        if node is None:
+            try:
+                repository_path = repository_path.expanduser().resolve()
+            except OSError:
+                return False
+            node = self._repository_nodes.get(repository_path)
+        if node is None or node.repository is None:
+            return False
+        if node.repository.size == size and node.size == size:
+            return True
+
+        node.size = size
+        node.repository = replace(node.repository, size=size)
+        affected = [node]
+        parent = node.parent
+        while parent is not None:
+            parent.size = sum(child.size for child in parent.children)
+            affected.append(parent)
+            parent = parent.parent
+
+        resorted = self._sort_column == self.SizeColumn
+        if resorted:
+            self._resort()
+
+        for affected_node in affected:
+            index = self._index_for_node(affected_node)
+            if not index.isValid():
+                continue
+            parent_index = self.parent(index)
+            self.dataChanged.emit(
+                index,
+                self.index(index.row(), self.SizeColumn, parent_index),
+            )
+        return True
+
+    def _index_for_node(self, node: _TreeNode) -> QModelIndex:
+        if node.parent is None:
+            return self.createIndex(node.row, self.NameColumn, node)
+        parent_index = self._index_for_node(node.parent)
+        if not parent_index.isValid():
+            return QModelIndex()
+        return self.createIndex(node.row, self.NameColumn, node)
+
+    def sort(
+        self,
+        column: int,
+        order: Qt.SortOrder = Qt.SortOrder.AscendingOrder,
+    ) -> None:
+        if column not in self.Columns:
+            return
+        self._sort_column = column
+        self._sort_order = order
+        if not self._roots:
+            return
+        self._resort()
+
+    def _resort(self) -> None:
+        persistent_indexes = self.persistentIndexList()
+        persisted_nodes = [
+            (index, index.internalPointer(), index.column()) for index in persistent_indexes
+        ]
+        self.layoutAboutToBeChanged.emit()
+        self._apply_sort()
+        new_indexes: list[QModelIndex] = []
+        for _index, node, column in persisted_nodes:
+            if isinstance(node, _TreeNode):
+                new_indexes.append(self.createIndex(node.row, column, node))
+            else:
+                new_indexes.append(QModelIndex())
+        self.changePersistentIndexList(persistent_indexes, new_indexes)
+        self.layoutChanged.emit()
+
+    def _apply_sort(self) -> None:
+        reverse = self._sort_order == Qt.SortOrder.DescendingOrder
+        column = self._sort_column
+
+        def sort_nodes(nodes: list[_TreeNode]) -> None:
+            if column == self.SizeColumn:
+                nodes.sort(
+                    key=lambda node: (node.size, node.name.casefold()),
+                    reverse=reverse,
+                )
+            elif column == self.ModifiedColumn:
+                nodes.sort(
+                    key=lambda node: (
+                        node.modified_at.timestamp() if node.modified_at is not None else 0.0,
+                        node.name.casefold(),
+                    ),
+                    reverse=reverse,
+                )
+            else:
+                nodes.sort(
+                    key=lambda node: (node.name.casefold(), node.size),
+                    reverse=reverse,
+                )
+            for row, node in enumerate(nodes):
+                node.row = row
+                sort_nodes(node.children)
+
+        sort_nodes(self._roots)
 
     def repository_at(self, index: QModelIndex) -> Repository | None:
         if not index.isValid():

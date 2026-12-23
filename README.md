@@ -4,8 +4,10 @@ Your digital maid that keeps local Git repos spotless by sweeping away stale pro
 
 Repo Maid is a Python 3 + Qt 6 (PySide6) desktop application for Linux. It scans
 folders for local Git repositories and presents them in a native tree view so you can
-review and manage stale projects. Scanned folders are remembered between sessions and
-can be removed from the tree at any time.
+review and manage stale projects. Each repository shows its size (calculated
+asynchronously in background threads) and last modified date, and the tree can be sorted
+by name, size, or last modified date. Scanned folders are remembered between sessions and can be
+removed from the tree at any time.
 
 ## Linux desktop integration
 

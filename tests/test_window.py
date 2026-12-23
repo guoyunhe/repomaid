@@ -1,11 +1,27 @@
+import os
+import threading
+import time
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from repomaid import APP_NAME
+from repomaid import APP_NAME, repositories
 from repomaid.config import Config
+from repomaid.model import RepositoryTreeModel
 from repomaid.window import MainWindow
+
+
+def wait_for(qapp: QApplication, predicate, timeout: float = 2.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        if predicate():
+            return True
+        time.sleep(0.01)
+    qapp.processEvents()
+    return predicate()
 
 
 def test_main_window_starts_empty(qapp: QApplication, tmp_path: Path) -> None:
@@ -47,6 +63,45 @@ def test_scan_folder_populates_tree_model(qapp: QApplication, tmp_path: Path) ->
     assert model.data(nested_index, Qt.ItemDataRole.ToolTipRole) == str(
         nested_repository_path.resolve()
     )
+    assert model.data(model.index(children["repo-a"], 1, root_index), Qt.ItemDataRole.DisplayRole)
+
+    window.close()
+
+
+def test_tree_model_shows_and_sorts_repository_size(qapp: QApplication, tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    small = root / "small"
+    large = root / "large"
+    (small / ".git").mkdir(parents=True)
+    (small / "data.bin").write_bytes(b"x" * 100)
+    (large / ".git").mkdir(parents=True)
+    (large / "data.bin").write_bytes(b"x" * 3072)
+
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    window.scan_folder(root)
+
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    assert wait_for(
+        qapp,
+        lambda: model.data(model.index(0, 0, root_index), model.SizeRole) == 3072,
+    )
+    size_index = model.index(0, 1, root_index)
+    assert model.data(size_index, Qt.ItemDataRole.DisplayRole) == "3.0 KB"
+
+    model.sort(model.SizeColumn, Qt.SortOrder.DescendingOrder)
+    names = [
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole)
+        for row in range(model.rowCount(root_index))
+    ]
+    assert names == ["large", "small"]
+
+    model.sort(model.SizeColumn, Qt.SortOrder.AscendingOrder)
+    names = [
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole)
+        for row in range(model.rowCount(root_index))
+    ]
+    assert names == ["small", "large"]
 
     window.close()
 
@@ -71,3 +126,121 @@ def test_scanned_folders_are_remembered_and_removable(qapp: QApplication, tmp_pa
     restored.close()
 
     assert Config(config_path).folders == ()
+
+
+def test_size_calculation_runs_in_worker_thread(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    repo = root / "repo"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "data.bin").write_bytes(b"x" * 1024)
+    main_thread = threading.get_ident()
+    worker_threads: list[int] = []
+    original_directory_size = repositories.directory_size
+
+    def slow_directory_size(path: Path) -> int:
+        worker_threads.append(threading.get_ident())
+        time.sleep(0.25)
+        return original_directory_size(path)
+
+    monkeypatch.setattr(repositories, "directory_size", slow_directory_size)
+
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    started = time.monotonic()
+    window.scan_folder(root)
+    elapsed = time.monotonic() - started
+    assert elapsed < 0.2
+
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    repo_index = model.index(0, 0, root_index)
+    assert wait_for(qapp, lambda: model.data(repo_index, model.SizeRole) == 1024)
+    assert worker_threads
+    assert all(thread_id != main_thread for thread_id in worker_threads)
+
+    window.close()
+
+
+def test_tree_resorts_by_size_as_results_arrive(qapp: QApplication, tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    small = root / "small"
+    large = root / "large"
+    (small / ".git").mkdir(parents=True)
+    (small / "data.bin").write_bytes(b"x" * 100)
+    (large / ".git").mkdir(parents=True)
+    (large / "data.bin").write_bytes(b"x" * 5000)
+
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    window._tree_view.sortByColumn(RepositoryTreeModel.SizeColumn, Qt.SortOrder.DescendingOrder)
+    window.scan_folder(root)
+
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    assert wait_for(
+        qapp,
+        lambda: (
+            {
+                model.data(model.index(row, 0, root_index), model.SizeRole)
+                for row in range(model.rowCount(root_index))
+            }
+            == {100, 5000}
+        ),
+    )
+    names = [
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole)
+        for row in range(model.rowCount(root_index))
+    ]
+    assert names == ["large", "small"]
+
+    window.close()
+
+
+def test_tree_model_shows_and_sorts_last_modified(qapp: QApplication, tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    old = root / "old"
+    new = root / "new"
+    (old / ".git").mkdir(parents=True)
+    (new / ".git").mkdir(parents=True)
+    old_timestamp = 1_700_000_000
+    new_timestamp = 1_700_100_000
+    os.utime(old / ".git", (old_timestamp, old_timestamp))
+    os.utime(new / ".git", (new_timestamp, new_timestamp))
+
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    window.scan_folder(root)
+
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    expected_old = datetime.fromtimestamp(old_timestamp).astimezone().strftime("%Y-%m-%d %H:%M")
+    expected_new = datetime.fromtimestamp(new_timestamp).astimezone().strftime("%Y-%m-%d %H:%M")
+    assert model.data(model.index(0, 2), Qt.ItemDataRole.DisplayRole) == expected_new
+
+    rows = {
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole): row
+        for row in range(model.rowCount(root_index))
+    }
+    assert (
+        model.data(model.index(rows["old"], 2, root_index), Qt.ItemDataRole.DisplayRole)
+        == expected_old
+    )
+    assert (
+        model.data(model.index(rows["new"], 2, root_index), Qt.ItemDataRole.DisplayRole)
+        == expected_new
+    )
+
+    model.sort(model.ModifiedColumn, Qt.SortOrder.DescendingOrder)
+    names = [
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole)
+        for row in range(model.rowCount(root_index))
+    ]
+    assert names == ["new", "old"]
+
+    model.sort(model.ModifiedColumn, Qt.SortOrder.AscendingOrder)
+    names = [
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole)
+        for row in range(model.rowCount(root_index))
+    ]
+    assert names == ["old", "new"]
+
+    window.close()

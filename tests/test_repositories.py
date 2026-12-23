@@ -47,3 +47,15 @@ def test_scan_folder_tree_groups_repositories_by_folder(tmp_path: Path) -> None:
     group = tree.children[1]
     assert isinstance(group, RepositoryFolder)
     assert [node.name for node in group.children] == ["beta"]
+
+
+def test_scan_folder_tree_records_repository_size(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "source.bin").write_bytes(b"x" * 1024)
+    (repo / ".git" / "object").write_bytes(b"y" * 512)
+
+    tree = scan_folder_tree(tmp_path)
+
+    assert isinstance(tree, RepositoryFolder)
+    assert tree.children[0].size == 1536

@@ -10,10 +10,42 @@ from pathlib import Path
 class Repository:
     path: Path
     modified_at: datetime
+    size: int = 0
 
     @property
     def name(self) -> str:
         return self.path.name
+
+
+def directory_size(directory: Path) -> int:
+    """Return the total size in bytes of all regular files under *directory*."""
+    total = 0
+    try:
+        with scandir(directory) as entries:
+            children = list(entries)
+    except OSError:
+        return 0
+
+    for entry in children:
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                total += directory_size(Path(entry.path))
+            elif entry.is_file(follow_symlinks=False):
+                total += entry.stat(follow_symlinks=False).st_size
+        except OSError:
+            continue
+    return total
+
+
+def format_size(size: int) -> str:
+    if size < 1024:
+        return f"{size} B"
+    value = float(size)
+    for unit in ("KB", "MB", "GB", "TB"):
+        value /= 1024
+        if value < 1024 or unit == "TB":
+            return f"{value:.1f} {unit}"
+    return f"{size} B"
 
 
 def find_repositories(root: Path, *, max_depth: int = 1) -> list[Repository]:
@@ -29,15 +61,9 @@ def find_repositories(root: Path, *, max_depth: int = 1) -> list[Repository]:
 
 
 def _scan(directory: Path, *, depth: int, max_depth: int, repositories: list[Repository]) -> None:
-    try:
-        git_marker = directory / ".git"
-        modified_at = git_marker.stat().st_mtime
-    except OSError:
-        modified_at = None
-
-    if modified_at is not None:
-        timestamp = datetime.fromtimestamp(modified_at).astimezone()
-        repositories.append(Repository(directory, timestamp))
+    repository = _repository_at(directory)
+    if repository is not None:
+        repositories.append(repository)
         return
 
     if depth >= max_depth:
@@ -77,30 +103,38 @@ class RepositoryFolder:
 RepositoryNode = Repository | RepositoryFolder
 
 
-def scan_folder_tree(root: Path, *, max_depth: int = 2) -> RepositoryNode:
+def scan_folder_tree(
+    root: Path, *, max_depth: int = 2, include_size: bool = True
+) -> RepositoryNode:
     """Scan *root* and build a tree of repositories and the folders containing them."""
     root = root.expanduser().resolve()
     if not root.is_dir():
         raise NotADirectoryError(f"Not a directory: {root}")
 
-    node = _scan_tree(root, depth=0, max_depth=max_depth, is_root=True)
+    node = _scan_tree(root, depth=0, max_depth=max_depth, include_size=include_size, is_root=True)
     assert node is not None
     return node
 
 
-def _repository_at(directory: Path) -> Repository | None:
+def _repository_at(directory: Path, *, include_size: bool = True) -> Repository | None:
     try:
         modified_at = (directory / ".git").stat().st_mtime
     except OSError:
         return None
     timestamp = datetime.fromtimestamp(modified_at).astimezone()
-    return Repository(directory, timestamp)
+    size = directory_size(directory) if include_size else 0
+    return Repository(directory, timestamp, size)
 
 
 def _scan_tree(
-    directory: Path, *, depth: int, max_depth: int, is_root: bool = False
+    directory: Path,
+    *,
+    depth: int,
+    max_depth: int,
+    include_size: bool = True,
+    is_root: bool = False,
 ) -> RepositoryNode | None:
-    repository = _repository_at(directory)
+    repository = _repository_at(directory, include_size=include_size)
     if repository is not None:
         return repository
 
@@ -119,7 +153,12 @@ def _scan_tree(
             continue
         try:
             if entry.is_dir(follow_symlinks=False):
-                child = _scan_tree(Path(entry.path), depth=depth + 1, max_depth=max_depth)
+                child = _scan_tree(
+                    Path(entry.path),
+                    depth=depth + 1,
+                    max_depth=max_depth,
+                    include_size=include_size,
+                )
                 if child is not None:
                     nodes.append(child)
         except OSError:
