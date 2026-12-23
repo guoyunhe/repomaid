@@ -1,0 +1,77 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "repo-maid"
+version = "0.1.0"
+description = "Your digital maid that keeps local Git repos spotless by sweeping away stale projects."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Guo Yunhe", email = "i@guoyunhe.me" }]
+keywords = ["git", "repository", "cleanup", "desktop", "qt6"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: X11 Applications :: Qt",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Version Control :: Git",
+  "Typing :: Typed",
+]
+dependencies = ["PySide6>=6.8"]
+
+[project.scripts]
+repo-maid = "repomaid.app:main"
+
+[project.urls]
+Homepage = "https://github.com/guoyunhe/repomaid"
+Repository = "https://github.com/guoyunhe/repomaid"
+Issues = "https://github.com/guoyunhe/repomaid/issues"
+
+[dependency-groups]
+dev = [
+  "build>=1.2",
+  "pytest>=8",
+  "ruff>=0.9",
+]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/data",
+  "/repomaid",
+  "/tests",
+  "/LICENSE",
+  "/README.md",
+  "/pyproject.toml",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["repomaid"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"data/me.guoyunhe.repomaid.desktop" = "share/applications/me.guoyunhe.repomaid.desktop"
+"data/me.guoyunhe.repomaid.metainfo.xml" = "share/metainfo/me.guoyunhe.repomaid.metainfo.xml"
+"data/me.guoyunhe.repomaid.svg" = "share/icons/hicolor/scalable/apps/me.guoyunhe.repomaid.svg"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "RUF", "SIM", "UP"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

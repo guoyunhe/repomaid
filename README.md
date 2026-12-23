@@ -1,2 +1,96 @@
-# repo-maid
+# Repo Maid
+
 Your digital maid that keeps local Git repos spotless by sweeping away stale projects.
+
+Repo Maid is a Python 3 + Qt 6 (PySide6) desktop application for Linux. It scans a
+folder for local Git repositories and presents them in a native window so you can
+review and manage stale projects.
+
+## Linux desktop integration
+
+Everything is registered under the application ID `me.guoyunhe.repomaid`:
+
+| Resource           | Source file                              | Installed path                                               |
+| ------------------ | ---------------------------------------- | ------------------------------------------------------------ |
+| Desktop entry      | `data/me.guoyunhe.repomaid.desktop`      | `share/applications/me.guoyunhe.repomaid.desktop`            |
+| AppStream metadata | `data/me.guoyunhe.repomaid.metainfo.xml` | `share/metainfo/me.guoyunhe.repomaid.metainfo.xml`           |
+| Scalable icon      | `data/me.guoyunhe.repomaid.svg`          | `share/icons/hicolor/scalable/apps/me.guoyunhe.repomaid.svg` |
+
+The wheel built from this project ships all three files in the standard
+Freedesktop locations under the installation prefix, so distribution packages,
+Flatpak bundles and system-wide installs work out of the box.
+
+## Requirements
+
+- Linux with a desktop environment (X11 or Wayland)
+- Python 3.11 or newer
+- PySide6 6.8 or newer (installed automatically)
+
+## Development
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e . --group dev
+```
+
+Run the application:
+
+```bash
+repo-maid
+# or
+python -m repomaid
+```
+
+Run linting and tests:
+
+```bash
+ruff check .
+ruff format --check .
+pytest
+```
+
+Validate desktop integration metadata:
+
+```bash
+desktop-file-validate data/me.guoyunhe.repomaid.desktop
+appstreamcli validate --no-net data/me.guoyunhe.repomaid.metainfo.xml
+```
+
+## Packaging
+
+```bash
+python -m build
+```
+
+This produces a source distribution and a wheel in `dist/`. The wheel installs
+the `repo-maid` executable plus the desktop entry, AppStream metadata and icon.
+
+For a per-user menu entry from a source checkout:
+
+```bash
+install -Dm644 data/me.guoyunhe.repomaid.desktop ~/.local/share/applications/me.guoyunhe.repomaid.desktop
+install -Dm644 data/me.guoyunhe.repomaid.metainfo.xml ~/.local/share/metainfo/me.guoyunhe.repomaid.metainfo.xml
+install -Dm644 data/me.guoyunhe.repomaid.svg ~/.local/share/icons/hicolor/scalable/apps/me.guoyunhe.repomaid.svg
+```
+
+Make sure the `repo-maid` executable is available in `PATH` (for example
+`~/.local/bin`) so the desktop entry can launch it.
+
+## Project layout
+
+```text
+data/                                  Desktop entry, AppStream metadata and icon
+repomaid/
+  __main__.py                          `python -m repomaid` entry point
+  app.py                               QApplication setup and CLI entry point
+  window.py                            Main window
+  model.py                             Qt list model for repositories
+  repositories.py                      Git repository discovery
+  resources.py                         Icon lookup with source fallback
+tests/                                 Pytest suite
+```
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).

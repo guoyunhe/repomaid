@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="background" x1="20" y1="12" x2="240" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2b8c8c"/>
+      <stop offset="1" stop-color="#155e66"/>
+    </linearGradient>
+    <linearGradient id="bristles" x1="176" y1="142" x2="136" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff6e3"/>
+      <stop offset="1" stop-color="#f1c987"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="196" y1="34" x2="188" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e7b979"/>
+      <stop offset="1" stop-color="#c48a4c"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#background)"/>
+
+  <!-- Git commit graph -->
+  <g fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" opacity="0.94">
+    <path d="M78 192V62"/>
+    <path d="M78 146C78 112 144 124 144 90"/>
+  </g>
+  <g fill="#fff3dc">
+    <circle cx="78" cy="192" r="15"/>
+    <circle cx="78" cy="116" r="13"/>
+    <circle cx="78" cy="62" r="15"/>
+    <circle cx="144" cy="90" r="13"/>
+  </g>
+
+  <!-- Broom -->
+  <g transform="translate(-8 -4) rotate(-24 190 156)">
+    <rect x="184" y="26" width="12" height="112" rx="6" fill="url(#handle)"/>
+    <path d="M166 138H214L232 218C206 228 174 228 148 218Z" fill="url(#bristles)"/>
+    <path d="M180 166L174 218M193 170V222M206 166L212 218" fill="none" stroke="#d9a85e" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+    <rect x="162" y="132" width="56" height="16" rx="8" fill="#e07a4f"/>
+  </g>
+
+  <!-- Sparkles -->
+  <g fill="#ffe6b0">
+    <path d="M58 44C60 54 64 58 74 60C64 62 60 66 58 76C56 66 52 62 42 60C52 58 56 54 58 44Z"/>
+    <path d="M212 96C213.2 102 216 104.8 222 106C216 107.2 213.2 110 212 116C210.8 110 208 107.2 202 106C208 104.8 210.8 102 212 96Z" opacity="0.9"/>
+    <path d="M108 220C109 224.5 111.5 227 116 228C111.5 229 109 231.5 108 236C107 231.5 104.5 229 100 228C104.5 227 107 224.5 108 220Z" opacity="0.85"/>
+  </g>
+</svg>

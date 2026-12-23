@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Repo Maid
+GenericName=Git Repository Cleaner
+Comment=Keep local Git repositories spotless by sweeping away stale projects
+Exec=repo-maid
+Icon=me.guoyunhe.repomaid
+Terminal=false
+Categories=Development;RevisionControl;
+Keywords=git;repository;cleanup;stale;
+StartupNotify=true
+StartupWMClass=me.guoyunhe.repomaid
+SingleMainWindow=true

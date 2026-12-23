@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>me.guoyunhe.repomaid</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Repo Maid</name>
+  <summary>Keep local Git repositories spotless</summary>
+  <description>
+    <p>
+      Repo Maid is your digital maid for local Git repositories. It scans folders for
+      Git repositories and helps you find stale projects that are no longer needed,
+      so you can archive or remove them safely.
+    </p>
+    <p>
+      Repositories are listed with their location, and you can open them in your
+      file manager with a single click.
+    </p>
+  </description>
+  <launchable type="desktop-id">me.guoyunhe.repomaid.desktop</launchable>
+  <provides>
+    <binary>repo-maid</binary>
+  </provides>
+  <developer id="me.guoyunhe">
+    <name>Guo Yunhe</name>
+  </developer>
+  <url type="homepage">https://github.com/guoyunhe/repomaid</url>
+  <url type="bugtracker">https://github.com/guoyunhe/repomaid/issues</url>
+  <categories>
+    <category>Development</category>
+    <category>RevisionControl</category>
+  </categories>
+  <keywords>
+    <keyword>git</keyword>
+    <keyword>repository</keyword>
+    <keyword>cleanup</keyword>
+  </keywords>
+  <releases>
+    <release version="0.1.0" date="2026-12-23">
+      <description>
+        <p>Initial release.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>
