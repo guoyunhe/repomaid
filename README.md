@@ -1,16 +1,24 @@
 # Repo Maid
 
-Your digital maid that keeps local Git repos spotless by sweeping away stale projects.
+Repo Maid is a Python 3 + Qt 6 desktop application for GNU/Linux that keeps local
+Git repositories spotless by sweeping away stale projects.
 
-Repo Maid is a Python 3 + Qt 6 (PySide6) desktop application for Linux. It scans
-folders for local Git repositories and presents them in a native tree view so you can
-review and manage stale projects. Each repository shows its total size, dependency
-size (for folders such as `node_modules` and `vendor`), last modified date, whether
-it has uncommitted changes or unpushed local commits, and its main programming language
-detected by file extension. Sizes are
-calculated asynchronously in background threads, and the tree can be sorted by name,
-size, dependencies, or last modified date. Scanned folders are remembered between sessions and can be
-removed from the tree at any time.
+- 📁 Scan multiple folders and browse repositories in a native tree view
+- 💾 Remember scanned folders between sessions and remove them at any time
+- 📦 Show repository size and dependency size (`node_modules`, `vendor`, `.venv`, etc.)
+- 🕒 Show last modified time with cleanup deadline highlighting
+- 🌿 Detect uncommitted changes and unpushed local commits
+- 🧠 Detect the main programming language by file extension
+- 🔃 Sort by name, size, dependencies, last modified time, Git status, or language
+- 🧹 Auto clean stale dependencies or repositories with configurable thresholds
+- ⚡ Cache results and refresh in background threads for fast startup
+- 🌐 Localized in Simplified Chinese (`zh_CN`) and Traditional Chinese (`zh_TW`)
+
+## Screenshots
+
+![Repo Maid main window](data/screenshots/main-window-light.jpg)
+
+![Repo Maid main window in dark mode](data/screenshots/main-window-dark.jpg)
 
 ## Automatic cleanup
 
