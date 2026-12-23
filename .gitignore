@@ -5,6 +5,9 @@ __pycache__/
 .venv/
 venv/
 
+# Translations
+*.mo
+
 # Build and test artifacts
 build/
 dist/

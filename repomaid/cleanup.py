@@ -7,6 +7,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from repomaid.git import get_repository_status
+from repomaid.i18n import _
 from repomaid.repositories import Repository, dependency_directories, format_size
 
 SECONDS_PER_DAY = 24 * 60 * 60
@@ -182,20 +183,24 @@ def run_cleanup(
 
 def format_cleanup_plan(plan: CleanupPlan, *, include_estimate: bool = True) -> str:
     lines = (
-        [f"Estimated space to free: {format_size(plan.freed_bytes)}"] if include_estimate else []
+        [_("Estimated space to free: {size}").format(size=format_size(plan.freed_bytes))]
+        if include_estimate
+        else []
     )
 
     cleanup_repositories = sorted(plan.clean_repositories, key=lambda repo: str(repo.path))
     if cleanup_repositories:
         lines.append("")
-        lines.append(f"Repositories to delete ({len(cleanup_repositories)}):")
+        lines.append(_("Repositories to delete ({count}):").format(count=len(cleanup_repositories)))
         for repository in cleanup_repositories:
             lines.append(f"  - {repository.path} ({format_size(repository.size)})")
 
     dependency_repositories = sorted(plan.clean_dependencies, key=lambda repo: str(repo.path))
     if dependency_repositories:
         lines.append("")
-        lines.append(f"Dependencies to clean ({len(dependency_repositories)}):")
+        lines.append(
+            _("Dependencies to clean ({count}):").format(count=len(dependency_repositories))
+        )
         for repository in dependency_repositories:
             directories = dependency_directories(repository.path)
             directory_names = ", ".join(directory.name for directory in directories)

@@ -17,3 +17,17 @@ def qapp() -> QApplication:
 @pytest.fixture(autouse=True)
 def isolated_config_home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
+
+
+@pytest.fixture(autouse=True)
+def default_english_locale(monkeypatch):
+    from repomaid import i18n
+
+    monkeypatch.delenv("REPOMAID_LANG", raising=False)
+    monkeypatch.delenv("LANGUAGE", raising=False)
+    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.delenv("LC_MESSAGES", raising=False)
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    i18n.set_language()
+    yield
+    i18n.set_language("en")

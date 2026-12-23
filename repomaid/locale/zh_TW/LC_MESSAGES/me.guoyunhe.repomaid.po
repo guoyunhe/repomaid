@@ -1,0 +1,200 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: me.guoyunhe.repomaid\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Keep local Git repositories spotless by sweeping away stale projects."
+msgstr "清理陳舊專案，讓你的本機 Git 儲存庫保持整潔。"
+
+msgid "Deps"
+msgstr "相依性"
+
+msgid "Has local commits not pushed to remote"
+msgstr "有尚未推送到遠端的本機提交"
+
+msgid "Has uncommitted changes"
+msgstr "有未提交的變更"
+
+msgid "Language"
+msgstr "語言"
+
+msgid "Last Modified"
+msgstr "最後修改"
+
+msgid "Name"
+msgstr "名稱"
+
+msgid "Size"
+msgstr "大小"
+
+msgid "Uncommitted"
+msgstr "未提交"
+
+msgid "Unpushed"
+msgstr "未推送"
+
+msgid "Yes"
+msgstr "是"
+
+msgid "{size} bytes"
+msgstr "{size} 位元組"
+
+msgid " days"
+msgstr " 天"
+
+msgid "&File"
+msgstr "檔案(&F)"
+
+msgid "&Help"
+msgstr "說明(&H)"
+
+msgid "&View"
+msgstr "檢視(&V)"
+
+msgid "About {app_name}"
+msgstr "關於 {app_name}"
+
+msgid "Add Folder…"
+msgstr "新增資料夾…"
+
+msgid "Add folder to scan for Git repositories"
+msgstr "新增要掃描 Git 儲存庫的資料夾"
+
+msgid "Application ID: {app_id}"
+msgstr "應用程式 ID：{app_id}"
+
+msgid "Auto Clean"
+msgstr "自動清理"
+
+msgid "Auto clean: {details}"
+msgstr "自動清理：{details}"
+
+msgid "Choose a folder and Repo Maid will look for Git repositories inside it."
+msgstr "選擇一個資料夾，Repo Maid 會在其中尋找 Git 儲存庫。"
+
+msgid "Choose a folder to scan for Git repositories."
+msgstr "選擇一個資料夾以掃描 Git 儲存庫。"
+
+msgid "Clean stale dependencies and repositories"
+msgstr "清理過期相依性和儲存庫"
+
+msgid "Cleanup cancelled"
+msgstr "已取消清理"
+
+msgid "Confirm Auto Clean"
+msgstr "確認自動清理"
+
+msgid "Dependency cleanup time in days"
+msgstr "相依性清理時間（天）"
+
+msgid "Dependency cleanup:"
+msgstr "相依性清理："
+
+msgid "Folders and Git repositories"
+msgstr "資料夾和 Git 儲存庫"
+
+msgid "Found {repository_count} {repo_noun} in {folder_count} {folder_noun}"
+msgstr "在 {folder_count} {folder_noun} 中找到 {repository_count} {repo_noun}"
+
+msgid "No repositories yet"
+msgstr "還沒有儲存庫"
+
+msgid "Not a directory: {folder}"
+msgstr "不是資料夾：{folder}"
+
+msgid "Nothing to clean"
+msgstr "沒有需要清理的內容"
+
+msgid "Open Repository"
+msgstr "開啟儲存庫"
+
+msgid "Proceed with cleanup?"
+msgstr "是否繼續清理？"
+
+msgid "Quit"
+msgstr "結束"
+
+msgid "Remove Folder"
+msgstr "移除資料夾"
+
+msgid "Remove Selected Folder"
+msgstr "移除選取的資料夾"
+
+msgid "Repository cleanup time in days"
+msgstr "儲存庫清理時間（天）"
+
+msgid "Repository cleanup:"
+msgstr "儲存庫清理："
+
+msgid "Rescan Folders"
+msgstr "重新掃描資料夾"
+
+msgid "Scan Folder…"
+msgstr "掃描資料夾…"
+
+msgid "Scan failed"
+msgstr "掃描失敗"
+
+msgid "Scan for Git repositories"
+msgstr "掃描 Git 儲存庫"
+
+msgid "Sort by Dependencies"
+msgstr "依相依性大小排序"
+
+msgid "Sort by Language"
+msgstr "依語言排序"
+
+msgid "Sort by Last Modified"
+msgstr "依最後修改時間排序"
+
+msgid "Sort by Name"
+msgstr "依名稱排序"
+
+msgid "Sort by Size"
+msgstr "依大小排序"
+
+msgid "Sort by Uncommitted"
+msgstr "依未提交狀態排序"
+
+msgid "Sort by Unpushed"
+msgstr "依未推送狀態排序"
+
+msgid "cleaned dependencies in {count} {noun}"
+msgstr "已清理 {count} 個{noun}的相依性"
+
+msgid "folder"
+msgstr "資料夾"
+
+msgid "folders"
+msgstr "資料夾"
+
+msgid "removed {count} {noun}"
+msgstr "已刪除 {count} 個{noun}"
+
+msgid "repositories"
+msgstr "儲存庫"
+
+msgid "repository"
+msgstr "儲存庫"
+
+msgid "{count} failed"
+msgstr "失敗 {count} 個"
+
+msgid "Dependencies to clean ({count}):"
+msgstr "將清理相依性的儲存庫（{count}）："
+
+msgid "Repositories to delete ({count}):"
+msgstr "將刪除的儲存庫（{count}）："
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Clean"
+msgstr "清理"
+
+msgid "Estimated space to free: {size}"
+msgstr "預計釋放空間：{size}"

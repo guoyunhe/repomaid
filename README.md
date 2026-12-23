@@ -33,6 +33,13 @@ then click **Auto Clean**:
   the repository folder and top-level entry timestamps are unchanged, avoiding expensive
   recalculation; changed repositories are recalculated in background threads.
 
+## Localization
+
+Repo Maid uses gettext and detects the system locale (`LANGUAGE`, `LC_ALL`,
+`LC_MESSAGES`, `LANG`). Simplified Chinese (`zh_CN`) and Traditional Chinese (`zh_TW`)
+translations are included. Set `REPOMAID_LANG=zh_CN` or `REPOMAID_LANG=zh_TW` to override
+the detected language.
+
 ## Linux desktop integration
 
 Everything is registered under the application ID `me.guoyunhe.repomaid`:
@@ -116,6 +123,8 @@ repomaid/
   config.py                            Persistent folders and cleanup settings
   cleanup.py                           Dependency and repository cleanup logic
   cleanup_confirm_dialog.py            Scrollable cleanup confirmation dialog
+  i18n.py                              Gettext localization support
+  locale/                              Chinese gettext catalogs (.po sources)
   git.py                               Uncommitted/unpushed Git status detection
   languages.py                         Programming language detection by extension
   repositories.py                      Git repository discovery and sizing

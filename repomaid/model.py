@@ -14,6 +14,7 @@ from repomaid.config import (
     DEFAULT_DEPENDENCY_CLEANUP_DAYS,
     DEFAULT_REPOSITORY_CLEANUP_DAYS,
 )
+from repomaid.i18n import _
 from repomaid.repositories import Repository, RepositoryNode, format_size
 from repomaid.theme import error_color, warning_color
 
@@ -248,21 +249,21 @@ class RepositoryTreeModel(QAbstractItemModel):
             if index.column() == self.DepsColumn:
                 return format_size(node.deps_size)
             if index.column() == self.UncommittedColumn:
-                return "Yes" if node.uncommitted else ""
+                return _("Yes") if node.uncommitted else ""
             if index.column() == self.UnpushedColumn:
-                return "Yes" if node.unpushed else ""
+                return _("Yes") if node.unpushed else ""
             if index.column() == self.LanguageColumn:
                 return node.language
             return node.name
         if role == Qt.ItemDataRole.ToolTipRole:
             if index.column() == self.SizeColumn:
-                return f"{node.size:,} bytes"
+                return _("{size} bytes").format(size=f"{node.size:,}")
             if index.column() == self.DepsColumn:
-                return f"{node.deps_size:,} bytes"
+                return _("{size} bytes").format(size=f"{node.deps_size:,}")
             if index.column() == self.UncommittedColumn:
-                return "Has uncommitted changes" if node.uncommitted else ""
+                return _("Has uncommitted changes") if node.uncommitted else ""
             if index.column() == self.UnpushedColumn:
-                return "Has local commits not pushed to remote" if node.unpushed else ""
+                return _("Has local commits not pushed to remote") if node.unpushed else ""
             if index.column() == self.LanguageColumn:
                 return node.language
             if index.column() == self.ModifiedColumn:
@@ -315,19 +316,19 @@ class RepositoryTreeModel(QAbstractItemModel):
             return None
         if role == Qt.ItemDataRole.DisplayRole:
             if section == self.NameColumn:
-                return "Name"
+                return _("Name")
             if section == self.SizeColumn:
-                return "Size"
+                return _("Size")
             if section == self.ModifiedColumn:
-                return "Last Modified"
+                return _("Last Modified")
             if section == self.DepsColumn:
-                return "Deps"
+                return _("Deps")
             if section == self.UncommittedColumn:
-                return "Uncommitted"
+                return _("Uncommitted")
             if section == self.UnpushedColumn:
-                return "Unpushed"
+                return _("Unpushed")
             if section == self.LanguageColumn:
-                return "Language"
+                return _("Language")
         if role == Qt.ItemDataRole.TextAlignmentRole and section in (
             self.SizeColumn,
             self.DepsColumn,

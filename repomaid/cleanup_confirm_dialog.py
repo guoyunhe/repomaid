@@ -13,18 +13,20 @@ from PySide6.QtWidgets import (
 )
 
 from repomaid.cleanup import CleanupPlan, format_cleanup_plan
+from repomaid.i18n import _
 from repomaid.repositories import format_size
 
 
 class CleanupConfirmDialog(QDialog):
     def __init__(self, plan: CleanupPlan, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Confirm Auto Clean")
+        self.setWindowTitle(_("Confirm Auto Clean"))
         self.setModal(True)
         self.resize(640, 420)
 
         self.summary_label = QLabel(
-            f"Estimated space to free: {format_size(plan.freed_bytes)}", self
+            _("Estimated space to free: {size}").format(size=format_size(plan.freed_bytes)),
+            self,
         )
         summary_font = self.summary_label.font()
         summary_font.setWeight(QFont.Weight.DemiBold)
@@ -43,14 +45,14 @@ class CleanupConfirmDialog(QDialog):
         self.scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.scroll_area.setWidget(self.details_label)
 
-        prompt = QLabel("Proceed with cleanup?", self)
+        prompt = QLabel(_("Proceed with cleanup?"), self)
 
-        cancel_button = QPushButton("Cancel", self)
+        cancel_button = QPushButton(_("Cancel"), self)
         cancel_button.setAutoDefault(True)
         cancel_button.setDefault(True)
         cancel_button.clicked.connect(self.reject)
 
-        clean_button = QPushButton("Clean", self)
+        clean_button = QPushButton(_("Clean"), self)
         clean_button.setAutoDefault(False)
         clean_button.clicked.connect(self.accept)
 

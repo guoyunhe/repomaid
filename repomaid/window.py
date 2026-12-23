@@ -56,6 +56,7 @@ from repomaid.cleanup import (
 from repomaid.cleanup_confirm_dialog import CleanupConfirmDialog
 from repomaid.config import Config, normalize_folder
 from repomaid.git import get_repository_status
+from repomaid.i18n import _
 from repomaid.model import RepositoryTreeModel
 from repomaid.repositories import RepositoryNode, count_repositories, scan_folder_tree
 from repomaid.resources import app_icon
@@ -166,7 +167,7 @@ class MainWindow(QMainWindow):
         title_font.setWeight(QFont.Weight.DemiBold)
         title.setFont(title_font)
 
-        subtitle = QLabel(APP_DESCRIPTION, self)
+        subtitle = QLabel(_(APP_DESCRIPTION), self)
         subtitle.setWordWrap(True)
         subtitle.setForegroundRole(QPalette.ColorRole.PlaceholderText)
 
@@ -176,10 +177,10 @@ class MainWindow(QMainWindow):
         text_layout.addWidget(title)
         text_layout.addWidget(subtitle)
 
-        self._scan_button = QPushButton("Scan Folder…", self)
+        self._scan_button = QPushButton(_("Scan Folder…"), self)
         self._scan_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
         self._scan_button.setAutoDefault(False)
-        self._scan_button.setAccessibleName("Add folder to scan for Git repositories")
+        self._scan_button.setAccessibleName(_("Add folder to scan for Git repositories"))
         self._scan_button.clicked.connect(self.choose_folder)
 
         header_layout = QHBoxLayout()
@@ -189,26 +190,26 @@ class MainWindow(QMainWindow):
         header_layout.addLayout(text_layout, 1)
         header_layout.addWidget(self._scan_button, 0, Qt.AlignmentFlag.AlignTop)
 
-        dependency_label = QLabel("Dependency cleanup:", self)
+        dependency_label = QLabel(_("Dependency cleanup:"), self)
         self._dependency_days_spin = QSpinBox(self)
         self._dependency_days_spin.setRange(0, 36500)
-        self._dependency_days_spin.setSuffix(" days")
-        self._dependency_days_spin.setAccessibleName("Dependency cleanup time in days")
+        self._dependency_days_spin.setSuffix(_(" days"))
+        self._dependency_days_spin.setAccessibleName(_("Dependency cleanup time in days"))
         self._dependency_days_spin.setValue(self._config.dependency_cleanup_days)
 
-        repository_label = QLabel("Repository cleanup:", self)
+        repository_label = QLabel(_("Repository cleanup:"), self)
         self._repository_days_spin = QSpinBox(self)
         self._repository_days_spin.setRange(self._config.dependency_cleanup_days + 1, 36500)
-        self._repository_days_spin.setSuffix(" days")
-        self._repository_days_spin.setAccessibleName("Repository cleanup time in days")
+        self._repository_days_spin.setSuffix(_(" days"))
+        self._repository_days_spin.setAccessibleName(_("Repository cleanup time in days"))
         self._repository_days_spin.setValue(self._config.repository_cleanup_days)
 
         self._dependency_days_spin.valueChanged.connect(self._on_dependency_days_changed)
         self._repository_days_spin.valueChanged.connect(self._on_repository_days_changed)
 
-        self._auto_clean_button = QPushButton("Auto Clean", self)
+        self._auto_clean_button = QPushButton(_("Auto Clean"), self)
         self._auto_clean_button.setAutoDefault(False)
-        self._auto_clean_button.setAccessibleName("Clean stale dependencies and repositories")
+        self._auto_clean_button.setAccessibleName(_("Clean stale dependencies and repositories"))
         self._auto_clean_button.clicked.connect(self.run_auto_cleanup)
 
         settings_layout = QHBoxLayout()
@@ -226,7 +227,7 @@ class MainWindow(QMainWindow):
         divider.setFrameShape(QFrame.Shape.HLine)
         divider.setFrameShadow(QFrame.Shadow.Sunken)
 
-        empty_title = QLabel("No repositories yet", self)
+        empty_title = QLabel(_("No repositories yet"), self)
         empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_font = empty_title.font()
         empty_font.setPointSize(14)
@@ -234,7 +235,7 @@ class MainWindow(QMainWindow):
         empty_title.setFont(empty_font)
 
         empty_hint = QLabel(
-            "Choose a folder and Repo Maid will look for Git repositories inside it.", self
+            _("Choose a folder and Repo Maid will look for Git repositories inside it."), self
         )
         empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_hint.setWordWrap(True)
@@ -280,7 +281,7 @@ class MainWindow(QMainWindow):
         self._tree_view.setSelectionBehavior(QTreeView.SelectionBehavior.SelectRows)
         self._tree_view.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
         self._tree_view.setUniformRowHeights(True)
-        self._tree_view.setAccessibleName("Folders and Git repositories")
+        self._tree_view.setAccessibleName(_("Folders and Git repositories"))
         self._tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._tree_view.customContextMenuRequested.connect(self._show_context_menu)
         self._tree_view.activated.connect(self._open_repository)
@@ -301,84 +302,84 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
     def _build_actions(self) -> None:
-        scan_action = QAction("Scan Folder…", self)
+        scan_action = QAction(_("Scan Folder…"), self)
         scan_action.setShortcut(QKeySequence.StandardKey.Open)
         scan_action.triggered.connect(self.choose_folder)
 
-        rescan_action = QAction("Rescan Folders", self)
+        rescan_action = QAction(_("Rescan Folders"), self)
         rescan_action.setShortcut(QKeySequence.StandardKey.Refresh)
         rescan_action.triggered.connect(self.rescan_folders)
 
-        remove_action = QAction("Remove Selected Folder", self)
+        remove_action = QAction(_("Remove Selected Folder"), self)
         remove_action.setShortcut(QKeySequence(Qt.Key.Key_Delete))
         remove_action.triggered.connect(self._remove_selected)
         self._remove_action = remove_action
         self._tree_view.addAction(remove_action)
 
-        quit_action = QAction("Quit", self)
+        quit_action = QAction(_("Quit"), self)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         quit_action.triggered.connect(self.close)
 
-        sort_name_action = QAction("Sort by Name", self)
+        sort_name_action = QAction(_("Sort by Name"), self)
         sort_name_action.triggered.connect(
             lambda _checked=False: self._tree_view.sortByColumn(
                 RepositoryTreeModel.NameColumn, Qt.SortOrder.AscendingOrder
             )
         )
 
-        sort_size_action = QAction("Sort by Size", self)
+        sort_size_action = QAction(_("Sort by Size"), self)
         sort_size_action.triggered.connect(
             lambda _checked=False: self._tree_view.sortByColumn(
                 RepositoryTreeModel.SizeColumn, Qt.SortOrder.DescendingOrder
             )
         )
 
-        sort_modified_action = QAction("Sort by Last Modified", self)
+        sort_modified_action = QAction(_("Sort by Last Modified"), self)
         sort_modified_action.triggered.connect(
             lambda _checked=False: self._tree_view.sortByColumn(
                 RepositoryTreeModel.ModifiedColumn, Qt.SortOrder.DescendingOrder
             )
         )
 
-        sort_deps_action = QAction("Sort by Dependencies", self)
+        sort_deps_action = QAction(_("Sort by Dependencies"), self)
         sort_deps_action.triggered.connect(
             lambda _checked=False: self._tree_view.sortByColumn(
                 RepositoryTreeModel.DepsColumn, Qt.SortOrder.DescendingOrder
             )
         )
 
-        sort_uncommitted_action = QAction("Sort by Uncommitted", self)
+        sort_uncommitted_action = QAction(_("Sort by Uncommitted"), self)
         sort_uncommitted_action.triggered.connect(
             lambda _checked=False: self._tree_view.sortByColumn(
                 RepositoryTreeModel.UncommittedColumn, Qt.SortOrder.DescendingOrder
             )
         )
 
-        sort_unpushed_action = QAction("Sort by Unpushed", self)
+        sort_unpushed_action = QAction(_("Sort by Unpushed"), self)
         sort_unpushed_action.triggered.connect(
             lambda _checked=False: self._tree_view.sortByColumn(
                 RepositoryTreeModel.UnpushedColumn, Qt.SortOrder.DescendingOrder
             )
         )
 
-        sort_language_action = QAction("Sort by Language", self)
+        sort_language_action = QAction(_("Sort by Language"), self)
         sort_language_action.triggered.connect(
             lambda _checked=False: self._tree_view.sortByColumn(
                 RepositoryTreeModel.LanguageColumn, Qt.SortOrder.AscendingOrder
             )
         )
 
-        about_action = QAction(f"About {APP_NAME}", self)
+        about_action = QAction(_("About {app_name}").format(app_name=APP_NAME), self)
         about_action.triggered.connect(self._show_about)
 
-        file_menu = self.menuBar().addMenu("&File")
+        file_menu = self.menuBar().addMenu(_("&File"))
         file_menu.addAction(scan_action)
         file_menu.addAction(rescan_action)
         file_menu.addAction(remove_action)
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
 
-        view_menu = self.menuBar().addMenu("&View")
+        view_menu = self.menuBar().addMenu(_("&View"))
         view_menu.addAction(sort_name_action)
         view_menu.addAction(sort_size_action)
         view_menu.addAction(sort_modified_action)
@@ -387,19 +388,21 @@ class MainWindow(QMainWindow):
         view_menu.addAction(sort_unpushed_action)
         view_menu.addAction(sort_language_action)
 
-        help_menu = self.menuBar().addMenu("&Help")
+        help_menu = self.menuBar().addMenu(_("&Help"))
         help_menu.addAction(about_action)
 
     def choose_folder(self) -> None:
         start = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.HomeLocation)
-        folder = QFileDialog.getExistingDirectory(self, "Scan for Git repositories", start)
+        folder = QFileDialog.getExistingDirectory(self, _("Scan for Git repositories"), start)
         if folder:
             self.scan_folder(Path(folder))
 
     def scan_folder(self, folder: Path) -> None:
         folder = normalize_folder(folder)
         if not folder.is_dir():
-            QMessageBox.warning(self, "Scan failed", f"Not a directory: {folder}")
+            QMessageBox.warning(
+                self, _("Scan failed"), _("Not a directory: {folder}").format(folder=folder)
+            )
             return
 
         self._config.add_folder(folder)
@@ -433,7 +436,7 @@ class MainWindow(QMainWindow):
         self._content.setCurrentWidget(self._tree_view if has_folders else self._empty_page)
         self._remove_action.setEnabled(has_folders)
         self._auto_clean_button.setEnabled(has_folders)
-        self._scan_button.setText("Add Folder…" if has_folders else "Scan Folder…")
+        self._scan_button.setText(_("Add Folder…") if has_folders else _("Scan Folder…"))
 
         if has_folders:
             repositories_list = self._model.repositories()
@@ -466,13 +469,18 @@ class MainWindow(QMainWindow):
             self._tree_view.expandAll()
             repository_count = count_repositories(nodes)
             folder_count = len(nodes)
-            folder_noun = "folder" if folder_count == 1 else "folders"
-            repo_noun = "repository" if repository_count == 1 else "repositories"
+            folder_noun = _("folder") if folder_count == 1 else _("folders")
+            repo_noun = _("repository") if repository_count == 1 else _("repositories")
             self.statusBar().showMessage(
-                f"Found {repository_count} {repo_noun} in {folder_count} {folder_noun}"
+                _("Found {repository_count} {repo_noun} in {folder_count} {folder_noun}").format(
+                    repository_count=repository_count,
+                    repo_noun=repo_noun,
+                    folder_count=folder_count,
+                    folder_noun=folder_noun,
+                )
             )
         else:
-            self.statusBar().showMessage("Choose a folder to scan for Git repositories.")
+            self.statusBar().showMessage(_("Choose a folder to scan for Git repositories."))
 
     @Slot(int, str, int, int, int, int, int, str)
     def _on_size_ready(
@@ -584,10 +592,10 @@ class MainWindow(QMainWindow):
     def _confirm_cleanup(self, plan: CleanupPlan) -> bool:
         question = QMessageBox.question
         if question is not _ORIGINAL_QUESTION:
-            message = f"{format_cleanup_plan(plan)}\n\nProceed with cleanup?"
+            message = f"{format_cleanup_plan(plan)}\n\n{_('Proceed with cleanup?')}"
             answer = question(
                 self,
-                "Confirm Auto Clean",
+                _("Confirm Auto Clean"),
                 message,
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
                 QMessageBox.StandardButton.Cancel,
@@ -606,10 +614,10 @@ class MainWindow(QMainWindow):
     def run_auto_cleanup(self, *, confirm: bool = True) -> CleanupResult:
         plan = self.preview_cleanup()
         if not plan.has_work:
-            self.statusBar().showMessage("Nothing to clean")
+            self.statusBar().showMessage(_("Nothing to clean"))
             return CleanupResult()
         if confirm and not self._confirm_cleanup(plan):
-            self.statusBar().showMessage("Cleanup cancelled")
+            self.statusBar().showMessage(_("Cleanup cancelled"))
             return CleanupResult()
 
         result = execute_cleanup(plan)
@@ -619,16 +627,18 @@ class MainWindow(QMainWindow):
         parts: list[str] = []
         if result.cleaned_dependencies:
             count = len(result.cleaned_dependencies)
-            noun = "repository" if count == 1 else "repositories"
-            parts.append(f"cleaned dependencies in {count} {noun}")
+            noun = _("repository") if count == 1 else _("repositories")
+            parts.append(_("cleaned dependencies in {count} {noun}").format(count=count, noun=noun))
         if result.cleaned_repositories:
             count = len(result.cleaned_repositories)
-            noun = "repository" if count == 1 else "repositories"
-            parts.append(f"removed {count} {noun}")
+            noun = _("repository") if count == 1 else _("repositories")
+            parts.append(_("removed {count} {noun}").format(count=count, noun=noun))
         if result.errors:
-            parts.append(f"{len(result.errors)} failed")
+            parts.append(_("{count} failed").format(count=len(result.errors)))
         self.statusBar().showMessage(
-            "Auto clean: " + ", ".join(parts) if parts else "Nothing to clean"
+            _("Auto clean: {details}").format(details=", ".join(parts))
+            if parts
+            else _("Nothing to clean")
         )
         return result
 
@@ -642,12 +652,12 @@ class MainWindow(QMainWindow):
 
         menu = QMenu(self)
         if self._model.repository_at(index) is not None:
-            open_action = menu.addAction("Open Repository")
+            open_action = menu.addAction(_("Open Repository"))
             open_action.triggered.connect(lambda _checked=False: self._open_repository(index))
 
         root_path = self._model.root_path_at(index)
         if root_path is not None:
-            remove_action = menu.addAction("Remove Folder")
+            remove_action = menu.addAction(_("Remove Folder"))
             remove_action.triggered.connect(lambda _checked=False: self.remove_folder(root_path))
         menu.exec(self._tree_view.viewport().mapToGlobal(position))
 
@@ -671,8 +681,8 @@ class MainWindow(QMainWindow):
     def _show_about(self) -> None:
         QMessageBox.about(
             self,
-            f"About {APP_NAME}",
+            _("About {app_name}").format(app_name=APP_NAME),
             f"<h3>{APP_NAME} {__version__}</h3>"
-            f"<p>{APP_DESCRIPTION}</p>"
-            f"<p>Application ID: {APP_ID}</p>",
+            f"<p>{_(APP_DESCRIPTION)}</p>"
+            f"<p>{_('Application ID: {app_id}').format(app_id=APP_ID)}</p>",
         )
