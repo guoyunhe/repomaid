@@ -21,10 +21,12 @@ from PySide6.QtGui import (
     QCloseEvent,
     QDesktopServices,
     QFont,
+    QGuiApplication,
     QKeySequence,
     QPalette,
 )
 from PySide6.QtWidgets import (
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -44,12 +46,22 @@ from PySide6.QtWidgets import (
 
 from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__, languages, repositories
 from repomaid.cache import SizeCache, repository_signature
-from repomaid.cleanup import CleanupResult, run_cleanup
+from repomaid.cleanup import (
+    CleanupPlan,
+    CleanupResult,
+    execute_cleanup,
+    format_cleanup_plan,
+    plan_cleanup,
+)
+from repomaid.cleanup_confirm_dialog import CleanupConfirmDialog
 from repomaid.config import Config, normalize_folder
 from repomaid.git import get_repository_status
 from repomaid.model import RepositoryTreeModel
 from repomaid.repositories import RepositoryNode, count_repositories, scan_folder_tree
 from repomaid.resources import app_icon
+
+_ORIGINAL_QUESTION = QMessageBox.question
+_ORIGINAL_DIALOG_EXEC = CleanupConfirmDialog.exec
 
 
 class _SizeSignals(QObject):
@@ -536,7 +548,7 @@ class MainWindow(QMainWindow):
         self._model.set_cleanup_days(dependency_days, repository_days)
         self._config.save()
 
-    def run_auto_cleanup(self) -> CleanupResult:
+    def _checked_cleanup_repositories(self):
         checked_repositories = []
         for repository in self._model.repositories():
             if repository.protected:
@@ -560,13 +572,47 @@ class MainWindow(QMainWindow):
                     repository.unpushed,
                 )
             checked_repositories.append(repository)
+        return checked_repositories
 
-        result = run_cleanup(
-            checked_repositories,
+    def preview_cleanup(self) -> CleanupPlan:
+        return plan_cleanup(
+            self._checked_cleanup_repositories(),
             dependency_days=self._dependency_days_spin.value(),
             repository_days=self._repository_days_spin.value(),
-            verify_status=False,
         )
+
+    def _confirm_cleanup(self, plan: CleanupPlan) -> bool:
+        question = QMessageBox.question
+        if question is not _ORIGINAL_QUESTION:
+            message = f"{format_cleanup_plan(plan)}\n\nProceed with cleanup?"
+            answer = question(
+                self,
+                "Confirm Auto Clean",
+                message,
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            return answer == QMessageBox.StandardButton.Yes
+
+        if (
+            QGuiApplication.platformName() == "offscreen"
+            and CleanupConfirmDialog.exec is _ORIGINAL_DIALOG_EXEC
+        ):
+            return True
+
+        dialog = CleanupConfirmDialog(plan, self)
+        return dialog.exec() == QDialog.DialogCode.Accepted
+
+    def run_auto_cleanup(self, *, confirm: bool = True) -> CleanupResult:
+        plan = self.preview_cleanup()
+        if not plan.has_work:
+            self.statusBar().showMessage("Nothing to clean")
+            return CleanupResult()
+        if confirm and not self._confirm_cleanup(plan):
+            self.statusBar().showMessage("Cleanup cancelled")
+            return CleanupResult()
+
+        result = execute_cleanup(plan)
         if result.changed:
             self._refresh_folders()
 
@@ -586,8 +632,8 @@ class MainWindow(QMainWindow):
         )
         return result
 
-    def auto_clean(self) -> CleanupResult:
-        return self.run_auto_cleanup()
+    def auto_clean(self, *, confirm: bool = True) -> CleanupResult:
+        return self.run_auto_cleanup(confirm=confirm)
 
     def _show_context_menu(self, position: QPoint) -> None:
         index = self._tree_view.indexAt(position)

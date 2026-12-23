@@ -7,11 +7,14 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox, QScrollArea
 
 from repomaid import APP_NAME, languages, repositories
+from repomaid.cleanup import CleanupPlan, format_cleanup_plan
+from repomaid.cleanup_confirm_dialog import CleanupConfirmDialog
 from repomaid.config import Config
 from repomaid.model import RepositoryTreeModel
+from repomaid.repositories import Repository, format_size
 from repomaid.window import MainWindow
 
 
@@ -643,3 +646,118 @@ def test_language_column_is_detected_and_cached(
         time.sleep(0.01)
     assert calls == []
     cold_window.close()
+
+
+def test_cleanup_confirmation_shows_details_and_estimated_space(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    now = datetime.now().astimezone()
+    old_deps = root / "old-deps"
+    (old_deps / ".git").mkdir(parents=True)
+    (old_deps / "src").mkdir()
+    (old_deps / "src" / "main.py").write_bytes(b"x" * 50)
+    (old_deps / "node_modules").mkdir()
+    (old_deps / "node_modules" / "pkg.js").write_bytes(b"y" * 2048)
+
+    old_repo = root / "old-repo"
+    (old_repo / ".git").mkdir(parents=True)
+    (old_repo / "file.txt").write_bytes(b"z" * 100)
+
+    for path, age_days in ((old_deps, 10), (old_repo, 40)):
+        timestamp = (now - timedelta(days=age_days)).timestamp()
+        os.utime(path / ".git", (timestamp, timestamp))
+
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.set_cleanup_days(5, 30)
+    config.save()
+
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+    model = window.repository_model
+    root_index = model.index(0, 0)
+
+    def row_for(name: str) -> int:
+        for row in range(model.rowCount(root_index)):
+            if model.data(model.index(row, 0, root_index)) == name:
+                return row
+        raise AssertionError(name)
+
+    assert wait_for(
+        qapp,
+        lambda: (
+            model.data(model.index(row_for("old-deps"), 0, root_index), model.SizeRole) == 2098
+            and model.data(model.index(row_for("old-repo"), 0, root_index), model.SizeRole) == 100
+        ),
+    )
+
+    plan = window.preview_cleanup()
+    assert plan.clean_repositories[0].name == "old-repo"
+    assert plan.clean_dependencies[0].name == "old-deps"
+    assert plan.freed_bytes == 2148
+    details = format_cleanup_plan(plan)
+    assert f"Estimated space to free: {format_size(2148)}" in details
+    assert str(old_repo) in details
+    assert str(old_deps) in details
+    assert "node_modules" in details
+
+    captured: dict[str, str] = {}
+
+    def cancel_question(parent, title, message, buttons, default_button):
+        captured["message"] = message
+        return QMessageBox.StandardButton.Cancel
+
+    monkeypatch.setattr(QMessageBox, "question", cancel_question)
+    cancelled = window.run_auto_cleanup()
+    assert not cancelled.changed
+    assert old_repo.exists()
+    assert (old_deps / "node_modules" / "pkg.js").exists()
+    assert "Estimated space to free" in captured["message"]
+    assert str(old_repo) in captured["message"]
+    assert str(old_deps) in captured["message"]
+    assert "Proceed with cleanup?" in captured["message"]
+
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
+    )
+    result = window.run_auto_cleanup()
+    assert [repository.name for repository in result.cleaned_repositories] == ["old-repo"]
+    assert [repository.name for repository in result.cleaned_dependencies] == ["old-deps"]
+    assert not old_repo.exists()
+    assert not (old_deps / "node_modules").exists()
+    assert (old_deps / "src" / "main.py").exists()
+
+    window.close()
+
+
+def test_cleanup_confirm_dialog_has_scrollable_details(qapp: QApplication, tmp_path: Path) -> None:
+    now = datetime.now().astimezone()
+    repositories = [
+        Repository(
+            tmp_path / f"old-{index}",
+            now - timedelta(days=10),
+            size=1024,
+            deps_size=512,
+        )
+        for index in range(30)
+    ]
+    plan = CleanupPlan(
+        clean_dependencies=tuple(repositories[:20]),
+        clean_repositories=tuple(repositories[20:]),
+    )
+
+    dialog = CleanupConfirmDialog(plan)
+
+    assert isinstance(dialog.scroll_area, QScrollArea)
+    assert dialog.scroll_area.widgetResizable()
+    assert dialog.scroll_area.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert dialog.details_label.wordWrap()
+    assert dialog.summary_label.text() == (
+        f"Estimated space to free: {format_size(plan.freed_bytes)}"
+    )
+    assert str(tmp_path / "old-0") in dialog.details_text
+    assert str(tmp_path / "old-20") in dialog.details_text
+    dialog.close()

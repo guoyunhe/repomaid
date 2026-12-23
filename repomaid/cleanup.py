@@ -7,7 +7,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from repomaid.git import get_repository_status
-from repomaid.repositories import Repository, dependency_directories
+from repomaid.repositories import Repository, dependency_directories, format_size
 
 SECONDS_PER_DAY = 24 * 60 * 60
 
@@ -39,6 +39,26 @@ def classify_modified_at(
 class CleanupPlan:
     clean_dependencies: tuple[Repository, ...] = ()
     clean_repositories: tuple[Repository, ...] = ()
+
+    @property
+    def dependency_freed_bytes(self) -> int:
+        return sum(repository.deps_size for repository in self.clean_dependencies)
+
+    @property
+    def repository_freed_bytes(self) -> int:
+        return sum(repository.size for repository in self.clean_repositories)
+
+    @property
+    def freed_bytes(self) -> int:
+        return self.dependency_freed_bytes + self.repository_freed_bytes
+
+    @property
+    def estimated_freed_bytes(self) -> int:
+        return self.freed_bytes
+
+    @property
+    def has_work(self) -> bool:
+        return bool(self.clean_dependencies or self.clean_repositories)
 
 
 @dataclass(frozen=True)
@@ -97,6 +117,35 @@ def clean_repository(repository: Repository) -> None:
     shutil.rmtree(repository.path)
 
 
+def execute_cleanup(plan: CleanupPlan) -> CleanupResult:
+    cleaned_dependencies: list[Repository] = []
+    cleaned_repositories: list[Repository] = []
+    errors: list[str] = []
+
+    for repository in plan.clean_repositories:
+        try:
+            clean_repository(repository)
+        except OSError as error:
+            errors.append(f"{repository.path}: {error}")
+        else:
+            cleaned_repositories.append(repository)
+
+    for repository in plan.clean_dependencies:
+        try:
+            removed = clean_dependencies(repository)
+        except OSError as error:
+            errors.append(f"{repository.path}: {error}")
+        else:
+            if removed:
+                cleaned_dependencies.append(repository)
+
+    return CleanupResult(
+        tuple(cleaned_dependencies),
+        tuple(cleaned_repositories),
+        tuple(errors),
+    )
+
+
 def run_cleanup(
     repositories: list[Repository] | tuple[Repository, ...],
     *,
@@ -128,29 +177,29 @@ def run_cleanup(
         repository_days=repository_days,
         now=now,
     )
-    cleaned_dependencies: list[Repository] = []
-    cleaned_repositories: list[Repository] = []
-    errors: list[str] = []
+    return execute_cleanup(plan)
 
-    for repository in plan.clean_repositories:
-        try:
-            clean_repository(repository)
-        except OSError as error:
-            errors.append(f"{repository.path}: {error}")
-        else:
-            cleaned_repositories.append(repository)
 
-    for repository in plan.clean_dependencies:
-        try:
-            removed = clean_dependencies(repository)
-        except OSError as error:
-            errors.append(f"{repository.path}: {error}")
-        else:
-            if removed:
-                cleaned_dependencies.append(repository)
-
-    return CleanupResult(
-        tuple(cleaned_dependencies),
-        tuple(cleaned_repositories),
-        tuple(errors),
+def format_cleanup_plan(plan: CleanupPlan, *, include_estimate: bool = True) -> str:
+    lines = (
+        [f"Estimated space to free: {format_size(plan.freed_bytes)}"] if include_estimate else []
     )
+
+    cleanup_repositories = sorted(plan.clean_repositories, key=lambda repo: str(repo.path))
+    if cleanup_repositories:
+        lines.append("")
+        lines.append(f"Repositories to delete ({len(cleanup_repositories)}):")
+        for repository in cleanup_repositories:
+            lines.append(f"  - {repository.path} ({format_size(repository.size)})")
+
+    dependency_repositories = sorted(plan.clean_dependencies, key=lambda repo: str(repo.path))
+    if dependency_repositories:
+        lines.append("")
+        lines.append(f"Dependencies to clean ({len(dependency_repositories)}):")
+        for repository in dependency_repositories:
+            directories = dependency_directories(repository.path)
+            directory_names = ", ".join(directory.name for directory in directories)
+            suffix = f" [{directory_names}]" if directory_names else ""
+            lines.append(f"  - {repository.path} ({format_size(repository.deps_size)}){suffix}")
+
+    return "\n".join(lines)

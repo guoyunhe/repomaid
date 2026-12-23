@@ -21,6 +21,8 @@ then click **Auto Clean**:
   (`node_modules`, `vendor`, `.venv`, etc.) removed.
 - Repositories older than the repository threshold are removed entirely.
 - The age is measured from each repository's last modified time.
+- Before cleanup, a confirmation dialog with scrollable details lists the dependency
+  folders to remove, the repositories to delete, and the estimated space to be freed.
 - Last modified timestamps are colored using Linux theme-aware warning and error colors:
   warning when dependencies are due for cleanup, error when the repository is due for
   cleanup.
@@ -113,6 +115,7 @@ repomaid/
   model.py                             Qt tree model for folders and repositories
   config.py                            Persistent folders and cleanup settings
   cleanup.py                           Dependency and repository cleanup logic
+  cleanup_confirm_dialog.py            Scrollable cleanup confirmation dialog
   git.py                               Uncommitted/unpushed Git status detection
   languages.py                         Programming language detection by extension
   repositories.py                      Git repository discovery and sizing
