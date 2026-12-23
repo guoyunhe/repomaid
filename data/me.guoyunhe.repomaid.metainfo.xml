@@ -5,25 +5,66 @@
   <project_license>GPL-3.0-or-later</project_license>
   <name>Repo Maid</name>
   <summary>Keep local Git repositories spotless</summary>
+  <summary xml:lang="zh_CN">让你的本地 Git 仓库保持整洁</summary>
+  <summary xml:lang="zh_TW">讓你的本機 Git 儲存庫保持整潔</summary>
   <description>
     <p>
-      Repo Maid is your digital maid for local Git repositories. It scans folders for
-      Git repositories and helps you find stale projects that are no longer needed,
-      so you can archive or remove them safely.
+      Repo Maid is a Python 3 + Qt 6 desktop application for GNU/Linux that keeps local
+      Git repositories spotless by sweeping away stale projects.
     </p>
-    <p>
-      Repositories are listed with their location, and you can open them in your
-      file manager with a single click.
+    <p xml:lang="zh_CN">
+      Repo Maid 是一款基于 Python 3 和 Qt 6 的 GNU/Linux 桌面应用，可清理陈旧项目，
+      让你的本地 Git 仓库始终保持整洁。
     </p>
+    <p xml:lang="zh_TW">
+      Repo Maid 是一款以 Python 3 與 Qt 6 打造的 GNU/Linux 桌面應用程式，可清理陳舊專案，
+      讓你的本機 Git 儲存庫保持整潔。
+    </p>
+    <ul>
+      <li>Scan multiple folders and browse repositories in a native tree view</li>
+      <li>Remember scanned folders between sessions and remove them at any time</li>
+      <li>Show repository size and dependency size (node_modules, vendor, .venv, etc.)</li>
+      <li>Show last modified time with cleanup deadline highlighting</li>
+      <li>Detect uncommitted changes and unpushed local commits</li>
+      <li>Detect the main programming language by file extension</li>
+      <li>Sort by name, size, dependencies, last modified time, Git status, or language</li>
+      <li>Auto clean stale dependencies or repositories with configurable thresholds</li>
+      <li>Cache results and refresh in background threads for fast startup</li>
+      <li>Localized in Simplified Chinese (zh_CN) and Traditional Chinese (zh_TW)</li>
+      <li xml:lang="zh_CN">扫描多个文件夹，并在原生树视图中浏览仓库</li>
+      <li xml:lang="zh_CN">记住扫描过的文件夹，并可随时移除</li>
+      <li xml:lang="zh_CN">显示仓库大小和依赖大小（node_modules、vendor、.venv 等）</li>
+      <li xml:lang="zh_CN">显示最后修改时间，并高亮清理期限</li>
+      <li xml:lang="zh_CN">检测未提交的改动和未推送的本地提交</li>
+      <li xml:lang="zh_CN">根据文件扩展名检测主要编程语言</li>
+      <li xml:lang="zh_CN">按名称、大小、依赖、最后修改时间、Git 状态或语言排序</li>
+      <li xml:lang="zh_CN">使用可配置阈值自动清理陈旧依赖或仓库</li>
+      <li xml:lang="zh_CN">缓存结果并在后台线程刷新，加快启动速度</li>
+      <li xml:lang="zh_CN">支持简体中文（zh_CN）和繁体中文（zh_TW）界面</li>
+      <li xml:lang="zh_TW">掃描多個資料夾，並在原生樹狀檢視中瀏覽儲存庫</li>
+      <li xml:lang="zh_TW">記住掃描過的資料夾，並可隨時移除</li>
+      <li xml:lang="zh_TW">顯示儲存庫大小和相依性大小（node_modules、vendor、.venv 等）</li>
+      <li xml:lang="zh_TW">顯示最後修改時間，並醒目標示清理期限</li>
+      <li xml:lang="zh_TW">偵測未提交的變更和尚未推送的本機提交</li>
+      <li xml:lang="zh_TW">依副檔名偵測主要程式語言</li>
+      <li xml:lang="zh_TW">依名稱、大小、相依性、最後修改時間、Git 狀態或語言排序</li>
+      <li xml:lang="zh_TW">使用可設定的門檻自動清理陳舊相依性或儲存庫</li>
+      <li xml:lang="zh_TW">快取結果並在背景執行緒重新整理，加快啟動速度</li>
+      <li xml:lang="zh_TW">支援簡體中文（zh_CN）與繁體中文（zh_TW）介面</li>
+    </ul>
   </description>
   <launchable type="desktop-id">me.guoyunhe.repomaid.desktop</launchable>
   <screenshots>
     <screenshot type="default">
       <caption>Main window</caption>
+      <caption xml:lang="zh_CN">主窗口</caption>
+      <caption xml:lang="zh_TW">主視窗</caption>
       <image>https://raw.githubusercontent.com/guoyunhe/repomaid/main/data/screenshots/main-window-light.jpg</image>
     </screenshot>
     <screenshot type="dark">
       <caption>Main window in dark mode</caption>
+      <caption xml:lang="zh_CN">深色模式下的主窗口</caption>
+      <caption xml:lang="zh_TW">深色模式下的主視窗</caption>
       <image>https://raw.githubusercontent.com/guoyunhe/repomaid/main/data/screenshots/main-window-dark.jpg</image>
     </screenshot>
   </screenshots>
