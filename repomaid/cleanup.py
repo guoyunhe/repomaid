@@ -105,7 +105,7 @@ def plan_cleanup(
         age_seconds = current_timestamp - repository.modified_at.timestamp()
         if age_seconds >= repository_seconds:
             clean_repositories.append(repository)
-        elif age_seconds >= dependency_seconds:
+        elif age_seconds >= dependency_seconds and repository.deps_size > 0:
             clean_dependencies.append(repository)
     return CleanupPlan(tuple(clean_dependencies), tuple(clean_repositories))
 

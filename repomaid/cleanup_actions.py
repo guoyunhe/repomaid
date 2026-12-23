@@ -24,11 +24,12 @@ from repomaid.cleanup import (
 from repomaid.cleanup_confirm_dialog import CleanupConfirmDialog
 from repomaid.git import get_repository_status
 from repomaid.i18n import _
-from repomaid.repositories import Repository
+from repomaid.repositories import Repository, dependencies_size, dependency_directories
 from repomaid.resources import broom_icon, open_icon, trash_icon
 from repomaid.workers import CleanupWorker
 
 _ORIGINAL_QUESTION = QMessageBox.question
+_ORIGINAL_INFORMATION = QMessageBox.information
 _ORIGINAL_DIALOG_EXEC = CleanupConfirmDialog.exec
 _DEFAULT_EXECUTE_CLEANUP = execute_cleanup
 
@@ -118,12 +119,17 @@ class CleanupActionsMixin:
                 checked_repositories.append(repository)
                 continue
             status = get_repository_status(repository.path)
+            deps_size = repository.deps_size
+            if deps_size == 0 and dependency_directories(repository.path):
+                deps_size = dependencies_size(repository.path)
             if (
                 status.uncommitted != repository.uncommitted
                 or status.unpushed != repository.unpushed
+                or deps_size != repository.deps_size
             ):
                 repository = replace(
                     repository,
+                    deps_size=deps_size,
                     uncommitted=status.uncommitted,
                     unpushed=status.unpushed,
                 )
@@ -166,12 +172,20 @@ class CleanupActionsMixin:
         dialog = CleanupConfirmDialog(plan, self)
         return dialog.exec() == QDialog.DialogCode.Accepted
 
+    def _notify_nothing_to_clean(self) -> None:
+        self.statusBar().showMessage(_("Nothing to clean"))
+        information = QMessageBox.information
+        if information is not _ORIGINAL_INFORMATION:
+            information(self, _("Auto Clean"), _("Nothing to clean"))
+        elif QGuiApplication.platformName() != "offscreen":
+            QMessageBox.information(self, _("Auto Clean"), _("Nothing to clean"))
+
     def run_auto_cleanup(self, *, confirm: bool = True) -> CleanupResult | CleanupResultHandle:
         if self._cleanup_in_progress:
             return CleanupResult()
         plan = self.preview_cleanup()
         if not plan.has_work:
-            self.statusBar().showMessage(_("Nothing to clean"))
+            self._notify_nothing_to_clean()
             return CleanupResult()
         if confirm and not self._confirm_cleanup(plan):
             self.statusBar().showMessage(_("Cleanup cancelled"))

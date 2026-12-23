@@ -373,6 +373,64 @@ def test_window_cleanup_settings_and_auto_clean(qapp: QApplication, tmp_path: Pa
     window.close()
 
 
+def test_auto_clean_without_work_shows_message_box(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    fresh = root / "fresh"
+    (fresh / ".git").mkdir(parents=True)
+
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.set_cleanup_days(5, 30)
+    assert config.save()
+
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+    shown: list[tuple] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda *args, **kwargs: shown.append(args) or QMessageBox.StandardButton.Ok,
+    )
+
+    window._auto_clean_button.click()
+
+    assert shown
+    assert shown[0][1:] == ("Auto Clean", "Nothing to clean")
+    window.close()
+
+
+def test_preview_cleanup_skips_repositories_without_dependencies(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    root = tmp_path / "projects"
+    now = datetime.now().astimezone()
+    without_deps = root / "without-deps"
+    (without_deps / ".git").mkdir(parents=True)
+    (without_deps / "src").mkdir()
+    with_deps = root / "with-deps"
+    (with_deps / ".git").mkdir(parents=True)
+    (with_deps / "node_modules").mkdir()
+    (with_deps / "node_modules" / "pkg.js").write_text("module\n", encoding="utf-8")
+    for path in (without_deps, with_deps):
+        timestamp = (now - timedelta(days=10)).timestamp()
+        os.utime(path / ".git", (timestamp, timestamp))
+
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.set_cleanup_days(5, 30)
+    assert config.save()
+
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+
+    plan = window.preview_cleanup()
+
+    assert [repository.name for repository in plan.clean_dependencies] == ["with-deps"]
+    window.close()
+
+
 def test_auto_cleanup_runs_asynchronously_with_progress(
     qapp: QApplication, tmp_path: Path, monkeypatch
 ) -> None:

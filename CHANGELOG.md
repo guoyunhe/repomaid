@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Run automatic cleanup asynchronously and show a progress bar so the interface stays
   responsive.
 
+### Fixed
+
+- Skip repositories without dependencies when planning dependency cleanup.
+- Show a message box when Auto Clean finds nothing to clean.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

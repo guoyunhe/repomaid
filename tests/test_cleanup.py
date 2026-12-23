@@ -19,7 +19,7 @@ def _make_repository(path: Path) -> None:
 def test_plan_cleanup_uses_dependency_and_repository_thresholds() -> None:
     now = datetime(2026, 1, 1, tzinfo=UTC)
     repositories = [
-        Repository(Path("/repos/old-deps"), now - timedelta(days=10)),
+        Repository(Path("/repos/old-deps"), now - timedelta(days=10), deps_size=1024),
         Repository(Path("/repos/old-repo"), now - timedelta(days=100)),
         Repository(Path("/repos/fresh"), now - timedelta(days=1)),
     ]
@@ -33,6 +33,23 @@ def test_plan_cleanup_uses_dependency_and_repository_thresholds() -> None:
 
     assert [repository.name for repository in plan.clean_dependencies] == ["old-deps"]
     assert [repository.name for repository in plan.clean_repositories] == ["old-repo"]
+
+
+def test_plan_cleanup_skips_dependency_cleanup_without_dependencies() -> None:
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    repositories = [
+        Repository(Path("/repos/old-deps"), now - timedelta(days=10), deps_size=0),
+        Repository(Path("/repos/old-deps-with-size"), now - timedelta(days=10), deps_size=1),
+    ]
+
+    plan = plan_cleanup(
+        repositories,
+        dependency_days=5,
+        repository_days=30,
+        now=now,
+    )
+
+    assert [repository.name for repository in plan.clean_dependencies] == ["old-deps-with-size"]
 
 
 def test_plan_cleanup_requires_longer_repository_threshold() -> None:
@@ -66,7 +83,7 @@ def test_run_cleanup_removes_dependencies_or_whole_repository(tmp_path: Path) ->
         os.utime(path / ".git", (timestamp, timestamp))
 
     repositories = [
-        Repository(old_deps, now - timedelta(days=10)),
+        Repository(old_deps, now - timedelta(days=10), deps_size=16),
         Repository(old_repo, now - timedelta(days=40)),
         Repository(fresh, now - timedelta(days=1)),
     ]
