@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-23
+
+### Added
+
+- Scan folders for local Git repositories and display them in a tree view.
+- Remember scanned folders between sessions and remove them from the tree.
+- Show repository size, dependency folder size (`node_modules`, `vendor`, `.venv`, etc.),
+  last modified time, uncommitted changes, unpushed commits, and main programming
+  language.
+- Sort the repository tree by name, size, dependencies, last modified time, uncommitted
+  state, unpushed state, or language.
+- Automatic cleanup with configurable dependency and repository cleanup thresholds in
+  days; repositories with uncommitted changes or unpushed commits are protected.
+- Scrollable cleanup confirmation dialog listing affected dependencies and repositories
+  and the estimated space to be freed.
+- Repository context-menu actions to open, clean dependencies, delete to trash, or remove
+  a top-level folder.
+- Freedesktop.org trash integration for repository deletion.
+- Unified cache in `~/.config/me.guoyunhe.repomaid/cache.json` for the scanned tree and
+  repository metadata, loaded on startup with background refresh.
+- Linux theme-aware warning and error colors for cleanup deadlines and theme icon lookup.
+- Gettext localization with Simplified Chinese (`zh_CN`) and Traditional Chinese
+  (`zh_TW`) translations.
+- Desktop entry, AppStream metadata, and scalable application icon.
+
+### Fixed
+
+- Keep the interface responsive during background scanning and size recalculation.
+- Avoid tree header resize stalls caused by `ResizeToContents` during data updates.
+
+[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.1.0
