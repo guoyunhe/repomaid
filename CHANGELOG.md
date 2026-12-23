@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Changed
 
 - Run auto cleanup asynchronously and show scan and cleanup progress in the status bar.
@@ -46,5 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the interface responsive during background scanning and size recalculation.
 - Avoid tree header resize stalls caused by `ResizeToContents` during data updates.
 
-[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.2.0
 [0.1.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.1.0
