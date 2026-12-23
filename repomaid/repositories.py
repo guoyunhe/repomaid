@@ -5,6 +5,8 @@ from datetime import datetime
 from os import scandir
 from pathlib import Path
 
+from repomaid.git import GitStatus, get_repository_status
+
 
 @dataclass(frozen=True, slots=True)
 class Repository:
@@ -12,10 +14,16 @@ class Repository:
     modified_at: datetime
     size: int = 0
     deps_size: int = 0
+    uncommitted: bool = False
+    unpushed: bool = False
 
     @property
     def name(self) -> str:
         return self.path.name
+
+    @property
+    def protected(self) -> bool:
+        return self.uncommitted or self.unpushed
 
 
 DEPENDENCY_FOLDER_NAMES = frozenset(
@@ -169,9 +177,22 @@ def _repository_at(directory: Path, *, include_size: bool = True) -> Repository 
     except OSError:
         return None
     timestamp = datetime.fromtimestamp(modified_at).astimezone()
-    size = directory_size(directory) if include_size else 0
-    deps_size = dependencies_size(directory) if include_size else 0
-    return Repository(directory, timestamp, size, deps_size)
+    if include_size:
+        size = directory_size(directory)
+        deps_size = dependencies_size(directory)
+        status = get_repository_status(directory)
+    else:
+        size = 0
+        deps_size = 0
+        status = GitStatus()
+    return Repository(
+        directory,
+        timestamp,
+        size,
+        deps_size,
+        status.uncommitted,
+        status.unpushed,
+    )
 
 
 def _scan_tree(

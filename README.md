@@ -5,7 +5,8 @@ Your digital maid that keeps local Git repos spotless by sweeping away stale pro
 Repo Maid is a Python 3 + Qt 6 (PySide6) desktop application for Linux. It scans
 folders for local Git repositories and presents them in a native tree view so you can
 review and manage stale projects. Each repository shows its total size, dependency
-size (for folders such as `node_modules` and `vendor`), and last modified date. Sizes are
+size (for folders such as `node_modules` and `vendor`), last modified date, and whether
+it has uncommitted changes or unpushed local commits. Sizes are
 calculated asynchronously in background threads, and the tree can be sorted by name,
 size, dependencies, or last modified date. Scanned folders are remembered between sessions and can be
 removed from the tree at any time.
@@ -22,6 +23,8 @@ then click **Auto Clean**:
 - Last modified timestamps are colored using Linux theme-aware warning and error colors:
   warning when dependencies are due for cleanup, error when the repository is due for
   cleanup.
+- Repositories with uncommitted changes or local commits not pushed to a remote are
+  shown in the **Uncommitted** and **Unpushed** columns and are never auto-cleaned.
 
 ## Linux desktop integration
 
@@ -105,6 +108,7 @@ repomaid/
   model.py                             Qt tree model for folders and repositories
   config.py                            Persistent folders and cleanup settings
   cleanup.py                           Dependency and repository cleanup logic
+  git.py                               Uncommitted/unpushed Git status detection
   repositories.py                      Git repository discovery and sizing
   resources.py                         Icon lookup with source fallback
 tests/                                 Pytest suite

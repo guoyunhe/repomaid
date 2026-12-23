@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -44,13 +45,14 @@ from PySide6.QtWidgets import (
 from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__, repositories
 from repomaid.cleanup import CleanupResult, run_cleanup
 from repomaid.config import Config, normalize_folder
+from repomaid.git import get_repository_status
 from repomaid.model import RepositoryTreeModel
 from repomaid.repositories import RepositoryNode, count_repositories, scan_folder_tree
 from repomaid.resources import app_icon
 
 
 class _SizeSignals(QObject):
-    size_ready = Signal(int, str, int, int)
+    size_ready = Signal(int, str, int, int, int, int)
 
 
 class _SizeWorker(QRunnable):
@@ -64,7 +66,15 @@ class _SizeWorker(QRunnable):
     def run(self) -> None:
         size = repositories.directory_size(self._path)
         deps_size = repositories.dependencies_size(self._path)
-        self._signals.size_ready.emit(self._generation, str(self._path), size, deps_size)
+        status = get_repository_status(self._path)
+        self._signals.size_ready.emit(
+            self._generation,
+            str(self._path),
+            size,
+            deps_size,
+            int(status.uncommitted),
+            int(status.unpushed),
+        )
 
 
 class MainWindow(QMainWindow):
@@ -224,6 +234,12 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(
             RepositoryTreeModel.DepsColumn, QHeaderView.ResizeMode.ResizeToContents
         )
+        header.setSectionResizeMode(
+            RepositoryTreeModel.UncommittedColumn, QHeaderView.ResizeMode.ResizeToContents
+        )
+        header.setSectionResizeMode(
+            RepositoryTreeModel.UnpushedColumn, QHeaderView.ResizeMode.ResizeToContents
+        )
         self._tree_view.setAlternatingRowColors(True)
         self._tree_view.setSelectionBehavior(QTreeView.SelectionBehavior.SelectRows)
         self._tree_view.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
@@ -295,6 +311,20 @@ class MainWindow(QMainWindow):
             )
         )
 
+        sort_uncommitted_action = QAction("Sort by Uncommitted", self)
+        sort_uncommitted_action.triggered.connect(
+            lambda _checked=False: self._tree_view.sortByColumn(
+                RepositoryTreeModel.UncommittedColumn, Qt.SortOrder.DescendingOrder
+            )
+        )
+
+        sort_unpushed_action = QAction("Sort by Unpushed", self)
+        sort_unpushed_action.triggered.connect(
+            lambda _checked=False: self._tree_view.sortByColumn(
+                RepositoryTreeModel.UnpushedColumn, Qt.SortOrder.DescendingOrder
+            )
+        )
+
         about_action = QAction(f"About {APP_NAME}", self)
         about_action.triggered.connect(self._show_about)
 
@@ -310,6 +340,8 @@ class MainWindow(QMainWindow):
         view_menu.addAction(sort_size_action)
         view_menu.addAction(sort_modified_action)
         view_menu.addAction(sort_deps_action)
+        view_menu.addAction(sort_uncommitted_action)
+        view_menu.addAction(sort_unpushed_action)
 
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction(about_action)
@@ -375,11 +407,19 @@ class MainWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Choose a folder to scan for Git repositories.")
 
-    @Slot(int, str, int, int)
-    def _on_size_ready(self, generation: int, path: str, size: int, deps_size: int) -> None:
+    @Slot(int, str, int, int, int, int)
+    def _on_size_ready(
+        self,
+        generation: int,
+        path: str,
+        size: int,
+        deps_size: int,
+        uncommitted: int,
+        unpushed: int,
+    ) -> None:
         if generation != self._size_generation:
             return
-        self._model.update_repository_size(path, size, deps_size)
+        self._model.update_repository_size(path, size, deps_size, bool(uncommitted), bool(unpushed))
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._size_generation += 1
@@ -425,10 +465,35 @@ class MainWindow(QMainWindow):
         self._config.save()
 
     def run_auto_cleanup(self) -> CleanupResult:
+        checked_repositories = []
+        for repository in self._model.repositories():
+            if repository.protected:
+                checked_repositories.append(repository)
+                continue
+            status = get_repository_status(repository.path)
+            if (
+                status.uncommitted != repository.uncommitted
+                or status.unpushed != repository.unpushed
+            ):
+                repository = replace(
+                    repository,
+                    uncommitted=status.uncommitted,
+                    unpushed=status.unpushed,
+                )
+                self._model.update_repository_size(
+                    repository.path,
+                    repository.size,
+                    repository.deps_size,
+                    repository.uncommitted,
+                    repository.unpushed,
+                )
+            checked_repositories.append(repository)
+
         result = run_cleanup(
-            self._model.repositories(),
+            checked_repositories,
             dependency_days=self._dependency_days_spin.value(),
             repository_days=self._repository_days_spin.value(),
+            verify_status=False,
         )
         if result.changed:
             self._refresh_folders()

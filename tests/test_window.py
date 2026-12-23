@@ -1,4 +1,5 @@
 import os
+import subprocess
 import threading
 import time
 from datetime import datetime, timedelta
@@ -417,5 +418,113 @@ def test_last_modified_color_reflects_cleanup_status(qapp: QApplication, tmp_pat
     assert model.data(modified_index("old-repo"), Qt.ItemDataRole.ForegroundRole) == (
         model.warning_color
     )
+
+    window.close()
+
+
+def _run_git(repository: Path, *arguments: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(repository), *arguments],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+def _init_git_repository(path: Path) -> None:
+    path.mkdir(parents=True)
+    _run_git(path, "init")
+    _run_git(path, "config", "user.email", "test@example.com")
+    _run_git(path, "config", "user.name", "Test User")
+
+
+def test_repo_status_columns_and_cleanup_protection(qapp: QApplication, tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    now = datetime.now().astimezone()
+
+    dirty = root / "dirty"
+    _init_git_repository(dirty)
+    (dirty / "tracked.txt").write_text("initial\n", encoding="utf-8")
+    _run_git(dirty, "add", "tracked.txt")
+    _run_git(dirty, "commit", "-m", "initial")
+    (dirty / "tracked.txt").write_text("modified\n", encoding="utf-8")
+    (dirty / "node_modules").mkdir()
+    (dirty / "node_modules" / "pkg.js").write_text("module\n", encoding="utf-8")
+
+    unpushed = root / "unpushed"
+    _init_git_repository(unpushed)
+    (unpushed / "tracked.txt").write_text("initial\n", encoding="utf-8")
+    _run_git(unpushed, "add", "tracked.txt")
+    _run_git(unpushed, "commit", "-m", "initial")
+
+    stale = root / "stale"
+    (stale / ".git").mkdir(parents=True)
+    (stale / "old.txt").write_text("old\n", encoding="utf-8")
+
+    for path, age_days in ((dirty, 10), (unpushed, 40), (stale, 40)):
+        timestamp = (now - timedelta(days=age_days)).timestamp()
+        os.utime(path / ".git", (timestamp, timestamp))
+
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.set_cleanup_days(5, 30)
+    config.save()
+
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+    model = window.repository_model
+    root_index = model.index(0, 0)
+
+    def find_row(name: str) -> int:
+        for row in range(model.rowCount(root_index)):
+            index = model.index(row, 0, root_index)
+            if model.data(index, Qt.ItemDataRole.DisplayRole) == name:
+                return row
+        raise AssertionError(f"Missing row: {name}")
+
+    assert wait_for(
+        qapp,
+        lambda: (
+            model.data(model.index(find_row("unpushed"), 0, root_index), model.UnpushedRole) is True
+        ),
+    )
+    assert model.data(model.index(find_row("dirty"), 0, root_index), model.UncommittedRole)
+    assert model.data(model.index(find_row("dirty"), 0, root_index), model.UnpushedRole)
+    assert not model.data(model.index(find_row("unpushed"), 0, root_index), model.UncommittedRole)
+    assert (
+        model.data(
+            model.index(find_row("unpushed"), model.UnpushedColumn, root_index),
+            Qt.ItemDataRole.DisplayRole,
+        )
+        == "Yes"
+    )
+    assert (
+        model.data(
+            model.index(find_row("dirty"), model.UncommittedColumn, root_index),
+            Qt.ItemDataRole.DisplayRole,
+        )
+        == "Yes"
+    )
+    assert (
+        model.data(
+            model.index(find_row("stale"), model.UncommittedColumn, root_index),
+            Qt.ItemDataRole.DisplayRole,
+        )
+        == ""
+    )
+    assert (
+        model.data(
+            model.index(find_row("stale"), model.UnpushedColumn, root_index),
+            Qt.ItemDataRole.DisplayRole,
+        )
+        == ""
+    )
+
+    result = window.run_auto_cleanup()
+    assert [repository.name for repository in result.cleaned_repositories] == ["stale"]
+    assert not stale.exists()
+    assert dirty.exists()
+    assert (dirty / "node_modules" / "pkg.js").exists()
+    assert unpushed.exists()
 
     window.close()

@@ -86,3 +86,29 @@ def test_run_cleanup_removes_dependencies_or_whole_repository(tmp_path: Path) ->
     assert (old_deps / "src" / "main.py").exists()
     assert not old_repo.exists()
     assert (fresh / "node_modules" / "index.js").exists()
+
+
+def test_plan_cleanup_skips_protected_repositories() -> None:
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    repositories = [
+        Repository(
+            Path("/repos/uncommitted"),
+            now - timedelta(days=100),
+            uncommitted=True,
+        ),
+        Repository(
+            Path("/repos/unpushed"),
+            now - timedelta(days=100),
+            unpushed=True,
+        ),
+    ]
+
+    plan = plan_cleanup(
+        repositories,
+        dependency_days=5,
+        repository_days=30,
+        now=now,
+    )
+
+    assert not plan.clean_dependencies
+    assert not plan.clean_repositories

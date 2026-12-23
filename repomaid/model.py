@@ -34,6 +34,8 @@ class _TreeNode:
         "repository",
         "row",
         "size",
+        "uncommitted",
+        "unpushed",
     )
 
     def __init__(
@@ -45,6 +47,8 @@ class _TreeNode:
         size: int = 0,
         modified_at: datetime | None = None,
         deps_size: int = 0,
+        uncommitted: bool = False,
+        unpushed: bool = False,
     ) -> None:
         self.path = path
         self.name = name
@@ -55,6 +59,8 @@ class _TreeNode:
         self.size = size
         self.modified_at = modified_at
         self.deps_size = deps_size
+        self.uncommitted = uncommitted
+        self.unpushed = unpushed
 
     @property
     def is_folder(self) -> bool:
@@ -71,6 +77,8 @@ def _build_node(node: RepositoryNode, parent: _TreeNode | None = None) -> _TreeN
             node.size,
             node.modified_at,
             node.deps_size,
+            node.uncommitted,
+            node.unpushed,
         )
 
     tree_node = _TreeNode(node.path, node.name, None, parent)
@@ -83,6 +91,8 @@ def _build_node(node: RepositoryNode, parent: _TreeNode | None = None) -> _TreeN
         child.modified_at for child in tree_node.children if child.modified_at is not None
     ]
     tree_node.modified_at = max(modified_dates) if modified_dates else None
+    tree_node.uncommitted = any(child.uncommitted for child in tree_node.children)
+    tree_node.unpushed = any(child.unpushed for child in tree_node.children)
     return tree_node
 
 
@@ -91,7 +101,16 @@ class RepositoryTreeModel(QAbstractItemModel):
     SizeColumn = 1
     DepsColumn = 2
     ModifiedColumn = 3
-    Columns = (NameColumn, SizeColumn, DepsColumn, ModifiedColumn)
+    UncommittedColumn = 4
+    UnpushedColumn = 5
+    Columns = (
+        NameColumn,
+        SizeColumn,
+        DepsColumn,
+        ModifiedColumn,
+        UncommittedColumn,
+        UnpushedColumn,
+    )
 
     RepositoryRole = Qt.ItemDataRole.UserRole + 1
     PathRole = Qt.ItemDataRole.UserRole + 2
@@ -100,6 +119,8 @@ class RepositoryTreeModel(QAbstractItemModel):
     ModifiedRole = Qt.ItemDataRole.UserRole + 5
     DepsSizeRole = Qt.ItemDataRole.UserRole + 6
     CleanupStatusRole = Qt.ItemDataRole.UserRole + 7
+    UncommittedRole = Qt.ItemDataRole.UserRole + 8
+    UnpushedRole = Qt.ItemDataRole.UserRole + 9
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -206,12 +227,20 @@ class RepositoryTreeModel(QAbstractItemModel):
                 return format_modified_at(node.modified_at)
             if index.column() == self.DepsColumn:
                 return format_size(node.deps_size)
+            if index.column() == self.UncommittedColumn:
+                return "Yes" if node.uncommitted else ""
+            if index.column() == self.UnpushedColumn:
+                return "Yes" if node.unpushed else ""
             return node.name
         if role == Qt.ItemDataRole.ToolTipRole:
             if index.column() == self.SizeColumn:
                 return f"{node.size:,} bytes"
             if index.column() == self.DepsColumn:
                 return f"{node.deps_size:,} bytes"
+            if index.column() == self.UncommittedColumn:
+                return "Has uncommitted changes" if node.uncommitted else ""
+            if index.column() == self.UnpushedColumn:
+                return "Has local commits not pushed to remote" if node.unpushed else ""
             if index.column() == self.ModifiedColumn:
                 if node.modified_at is None:
                     return ""
@@ -244,6 +273,10 @@ class RepositoryTreeModel(QAbstractItemModel):
         if role == self.CleanupStatusRole:
             status = self.cleanup_status(node.modified_at)
             return status.value if status is not None else None
+        if role == self.UncommittedRole:
+            return node.uncommitted
+        if role == self.UnpushedRole:
+            return node.unpushed
         return None
 
     def headerData(
@@ -263,6 +296,10 @@ class RepositoryTreeModel(QAbstractItemModel):
                 return "Last Modified"
             if section == self.DepsColumn:
                 return "Deps"
+            if section == self.UncommittedColumn:
+                return "Uncommitted"
+            if section == self.UnpushedColumn:
+                return "Unpushed"
         if role == Qt.ItemDataRole.TextAlignmentRole and section in (
             self.SizeColumn,
             self.DepsColumn,
@@ -293,7 +330,12 @@ class RepositoryTreeModel(QAbstractItemModel):
         self.endResetModel()
 
     def update_repository_size(
-        self, path: Path | str, size: int, deps_size: int | None = None
+        self,
+        path: Path | str,
+        size: int,
+        deps_size: int | None = None,
+        uncommitted: bool | None = None,
+        unpushed: bool | None = None,
     ) -> bool:
         repository_path = Path(path)
         node = self._repository_nodes.get(repository_path)
@@ -306,25 +348,43 @@ class RepositoryTreeModel(QAbstractItemModel):
         if node is None or node.repository is None:
             return False
         new_deps_size = node.deps_size if deps_size is None else deps_size
-        if node.repository.size == size and node.repository.deps_size == new_deps_size:
+        new_uncommitted = node.uncommitted if uncommitted is None else uncommitted
+        new_unpushed = node.unpushed if unpushed is None else unpushed
+        if (
+            node.repository.size == size
+            and node.repository.deps_size == new_deps_size
+            and node.repository.uncommitted == new_uncommitted
+            and node.repository.unpushed == new_unpushed
+        ):
             return True
 
         node.size = size
         node.deps_size = new_deps_size
+        node.uncommitted = new_uncommitted
+        node.unpushed = new_unpushed
         node.repository = replace(
             node.repository,
             size=size,
             deps_size=new_deps_size,
+            uncommitted=new_uncommitted,
+            unpushed=new_unpushed,
         )
         affected = [node]
         parent = node.parent
         while parent is not None:
             parent.size = sum(child.size for child in parent.children)
             parent.deps_size = sum(child.deps_size for child in parent.children)
+            parent.uncommitted = any(child.uncommitted for child in parent.children)
+            parent.unpushed = any(child.unpushed for child in parent.children)
             affected.append(parent)
             parent = parent.parent
 
-        resorted = self._sort_column in (self.SizeColumn, self.DepsColumn)
+        resorted = self._sort_column in (
+            self.SizeColumn,
+            self.DepsColumn,
+            self.UncommittedColumn,
+            self.UnpushedColumn,
+        )
         if resorted:
             self._resort()
 
@@ -410,6 +470,16 @@ class RepositoryTreeModel(QAbstractItemModel):
                         node.modified_at.timestamp() if node.modified_at is not None else 0.0,
                         node.name.casefold(),
                     ),
+                    reverse=reverse,
+                )
+            elif column == self.UncommittedColumn:
+                nodes.sort(
+                    key=lambda node: (node.uncommitted, node.name.casefold()),
+                    reverse=reverse,
+                )
+            elif column == self.UnpushedColumn:
+                nodes.sort(
+                    key=lambda node: (node.unpushed, node.name.casefold()),
                     reverse=reverse,
                 )
             else:

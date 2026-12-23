@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
+from repomaid.git import get_repository_status
 from repomaid.repositories import Repository, dependency_directories
 
 SECONDS_PER_DAY = 24 * 60 * 60
@@ -74,6 +75,8 @@ def plan_cleanup(
     clean_dependencies: list[Repository] = []
     clean_repositories: list[Repository] = []
     for repository in repositories:
+        if repository.protected:
+            continue
         age_seconds = current_timestamp - repository.modified_at.timestamp()
         if age_seconds >= repository_seconds:
             clean_repositories.append(repository)
@@ -100,9 +103,27 @@ def run_cleanup(
     dependency_days: int,
     repository_days: int,
     now: datetime | None = None,
+    verify_status: bool = True,
 ) -> CleanupResult:
+    checked_repositories: list[Repository] = []
+    for repository in repositories:
+        if repository.protected or not verify_status:
+            checked_repositories.append(repository)
+            continue
+        status = get_repository_status(repository.path)
+        if status.protected:
+            checked_repositories.append(
+                replace(
+                    repository,
+                    uncommitted=status.uncommitted,
+                    unpushed=status.unpushed,
+                )
+            )
+        else:
+            checked_repositories.append(repository)
+
     plan = plan_cleanup(
-        repositories,
+        checked_repositories,
         dependency_days=dependency_days,
         repository_days=repository_days,
         now=now,
