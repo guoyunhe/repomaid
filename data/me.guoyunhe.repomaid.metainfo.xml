@@ -29,7 +29,7 @@
       <li>Detect the main programming language by file extension</li>
       <li>Sort by name, size, dependencies, last modified time, Git status, or language</li>
       <li>Auto clean stale dependencies or repositories asynchronously with progress and configurable thresholds</li>
-      <li>Cache results and refresh in background threads for fast startup</li>
+      <li>Cache results and show background scan progress for a fast, responsive startup</li>
       <li>Localized in Simplified Chinese (zh_CN) and Traditional Chinese (zh_TW)</li>
       <li xml:lang="zh_CN">扫描多个文件夹，并在原生树视图中浏览仓库</li>
       <li xml:lang="zh_CN">记住扫描过的文件夹，并可随时移除</li>
@@ -39,7 +39,7 @@
       <li xml:lang="zh_CN">根据文件扩展名检测主要编程语言</li>
       <li xml:lang="zh_CN">按名称、大小、依赖、最后修改时间、Git 状态或语言排序</li>
       <li xml:lang="zh_CN">异步自动清理陈旧依赖或仓库，显示进度并支持可配置阈值</li>
-      <li xml:lang="zh_CN">缓存结果并在后台线程刷新，加快启动速度</li>
+      <li xml:lang="zh_CN">缓存结果并显示后台扫描进度，加快启动速度</li>
       <li xml:lang="zh_CN">支持简体中文（zh_CN）和繁体中文（zh_TW）界面</li>
       <li xml:lang="zh_TW">掃描多個資料夾，並在原生樹狀檢視中瀏覽儲存庫</li>
       <li xml:lang="zh_TW">記住掃描過的資料夾，並可隨時移除</li>
@@ -49,7 +49,7 @@
       <li xml:lang="zh_TW">依副檔名偵測主要程式語言</li>
       <li xml:lang="zh_TW">依名稱、大小、相依性、最後修改時間、Git 狀態或語言排序</li>
       <li xml:lang="zh_TW">非同步自動清理陳舊相依性或儲存庫，顯示進度並支援可設定門檻</li>
-      <li xml:lang="zh_TW">快取結果並在背景執行緒重新整理，加快啟動速度</li>
+      <li xml:lang="zh_TW">快取結果並顯示背景掃描進度，加快啟動速度</li>
       <li xml:lang="zh_TW">支援簡體中文（zh_CN）與繁體中文（zh_TW）介面</li>
     </ul>
   </description>

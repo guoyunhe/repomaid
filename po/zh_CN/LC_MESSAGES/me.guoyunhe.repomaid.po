@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: me.guoyunhe.repomaid\n"
 "Report-Msgid-Bugs-To: https://github.com/guoyunhe/repomaid/issues\n"
-"POT-Creation-Date: 2026-12-23 22:55+0800\n"
+"POT-Creation-Date: 2026-12-23 23:11+0800\n"
 "PO-Revision-Date: 2026-12-23 21:45+0800\n"
 "Last-Translator: Guo Yunhe <i@guoyunhe.me>\n"
 "Language-Team: Chinese\n"
@@ -88,6 +88,10 @@ msgstr "取消"
 msgid "Clean"
 msgstr "清理"
 
+#: repomaid/window.py
+msgid "Scan progress"
+msgstr "扫描进度"
+
 #: repomaid/window.py repomaid/header_bar.py
 msgid "Scan Folder…"
 msgstr "扫描文件夹…"
@@ -163,6 +167,11 @@ msgid "Not a directory: {folder}"
 msgstr "不是文件夹：{folder}"
 
 #: repomaid/window.py
+#, python-brace-format
+msgid "Scanning folders: {completed}/{total}"
+msgstr "正在扫描文件夹：{completed}/{total}"
+
+#: repomaid/window.py
 msgid "Add Folder…"
 msgstr "添加文件夹…"
 
@@ -203,6 +212,10 @@ msgstr "应用 ID：{app_id}"
 #: repomaid/cleanup_actions.py
 msgid "Nothing to clean"
 msgstr "没有需要清理的内容"
+
+#: repomaid/cleanup_actions.py repomaid/cleanup_settings_bar.py
+msgid "Auto Clean"
+msgstr "自动清理"
 
 #: repomaid/cleanup_actions.py
 msgid "Cleanup cancelled"
@@ -287,10 +300,6 @@ msgstr "仓库清理："
 #: repomaid/cleanup_settings_bar.py
 msgid "Repository cleanup time in days"
 msgstr "仓库清理时间（天）"
-
-#: repomaid/cleanup_settings_bar.py
-msgid "Auto Clean"
-msgstr "自动清理"
 
 #: repomaid/cleanup_settings_bar.py
 msgid "Clean stale dependencies and repositories"

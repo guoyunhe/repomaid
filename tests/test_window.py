@@ -1029,6 +1029,72 @@ def test_startup_scan_runs_off_main_thread_without_blocking(
     window.close()
 
 
+def test_startup_scan_shows_progress_in_status_bar(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    first = tmp_path / "first"
+    (first / "repo-a" / ".git").mkdir(parents=True)
+    second = tmp_path / "second"
+    (second / "repo-b" / ".git").mkdir(parents=True)
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.add_folder(first)
+    config.add_folder(second)
+    assert config.save()
+
+    original_scan = window_module.scan_folder_tree
+
+    def slow_scan(folder: Path, *, include_size: bool = False, max_depth: int = 2):
+        time.sleep(0.1)
+        return original_scan(folder, include_size=include_size, max_depth=max_depth)
+
+    monkeypatch.setattr(window_module, "scan_folder_tree", slow_scan)
+
+    window = MainWindow(config=Config(config_path))
+    assert window.statusBar().currentMessage() == "Scanning folders: 0/2"
+    assert window._scan_progress_bar.maximum() == 2
+    assert window._scan_progress_bar.value() == 0
+    assert not window._scan_progress_bar.isHidden()
+
+    assert wait_for(qapp, lambda: window.statusBar().currentMessage() == "Scanning folders: 1/2")
+    assert wait_for(qapp, lambda: window.repository_model.rowCount() == 2)
+    assert wait_for(qapp, lambda: window._scan_progress_bar.isHidden())
+    assert window.statusBar().currentMessage() == "Found 2 repositories in 2 folders"
+    window.close()
+
+
+def test_add_folder_scan_shows_progress_bar(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    (root / "repo" / ".git").mkdir(parents=True)
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+
+    observed: list[tuple[bool, str, int, int]] = []
+    original_scan = window_module.scan_folder_tree
+
+    def slow_scan(folder: Path, *, include_size: bool = False, max_depth: int = 2):
+        observed.append(
+            (
+                window._scan_progress_bar.isHidden(),
+                window.statusBar().currentMessage(),
+                window._scan_progress_bar.value(),
+                window._scan_progress_bar.maximum(),
+            )
+        )
+        return original_scan(folder, include_size=include_size, max_depth=max_depth)
+
+    monkeypatch.setattr(window_module, "scan_folder_tree", slow_scan)
+
+    window.scan_folder(root)
+
+    assert observed == [(False, "Scanning folders: 0/1", 0, 1)]
+    assert not window._scan_progress_bar.isHidden()
+    assert window.repository_model.rowCount() == 1
+    assert wait_for(qapp, lambda: window._scan_progress_bar.isHidden())
+    window.close()
+
+
 def test_cached_tree_loads_synchronously_and_refreshes_in_background(
     qapp: QApplication, tmp_path: Path, monkeypatch
 ) -> None:

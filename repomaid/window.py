@@ -13,10 +13,12 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QAction, QCloseEvent, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QFrame,
     QMainWindow,
     QMessageBox,
+    QProgressBar,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -60,9 +62,11 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         )
         self._cache = Cache(self._config.cache_path)
         self._pending_size_jobs = 0
+        self._size_progress_total = 0
         self._size_signals = SizeSignals()
         self._size_signals.size_ready.connect(self._on_size_ready)
         self._scan_signals = ScanSignals()
+        self._scan_signals.scan_progress.connect(self._on_scan_progress)
         self._scan_signals.scan_ready.connect(self._on_scan_ready)
         self._cleanup_signals = CleanupSignals()
         self._cleanup_signals.progress.connect(self._on_cleanup_progress)
@@ -146,6 +150,15 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         central_layout.addWidget(divider)
         central_layout.addWidget(self._content, 1)
         self.setCentralWidget(central)
+
+        self._scan_progress_bar = QProgressBar(self)
+        self._scan_progress_bar.setObjectName("scanProgressBar")
+        self._scan_progress_bar.setFixedWidth(160)
+        self._scan_progress_bar.setRange(0, 1)
+        self._scan_progress_bar.setValue(0)
+        self._scan_progress_bar.setVisible(False)
+        self._scan_progress_bar.setAccessibleName(_("Scan progress"))
+        self.statusBar().addPermanentWidget(self._scan_progress_bar)
 
     def _build_actions(self) -> None:
         scan_action = QAction(_("Scan Folder…"), self)
@@ -253,13 +266,22 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
             self._refresh_folders()
 
     def _scan_remembered_folders(self) -> list[RepositoryNode]:
+        folders = list(self._config.folders)
+        total = len(folders)
+        if total > 0:
+            self._show_scan_progress(0, total)
+            QApplication.processEvents()
         nodes: list[RepositoryNode] = []
-        for folder in self._config.folders:
+        for completed, folder in enumerate(folders, start=1):
             try:
                 node = scan_folder_tree(folder, include_size=False)
             except OSError:
-                continue
-            nodes.append(apply_cached_metadata(node, self._cache))
+                pass
+            else:
+                nodes.append(apply_cached_metadata(node, self._cache))
+            if total > 0:
+                self._show_scan_progress(completed, total)
+                QApplication.processEvents()
         return nodes
 
     def _refresh_folders(self, *, async_scan: bool = False) -> None:
@@ -267,18 +289,44 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         generation = self._size_generation
         self._thread_pool.clear()
         if async_scan:
+            folders = list(self._config.folders)
+            if folders:
+                self._show_scan_progress(0, len(folders))
             self._thread_pool.start(
                 ScanWorker(
                     self._scan_signals,
                     generation,
-                    list(self._config.folders),
+                    folders,
                     self._cache,
                     scan=scan_folder_tree,
                 )
             )
             return
+        self._hide_scan_progress()
         nodes = self._scan_remembered_folders()
         self._apply_scanned_nodes(generation, nodes)
+
+    def _show_scan_progress(self, completed: int, total: int) -> None:
+        self._scan_progress_bar.setRange(0, total)
+        self._scan_progress_bar.setValue(completed)
+        self._scan_progress_bar.setVisible(True)
+        self.statusBar().showMessage(
+            _("Scanning folders: {completed}/{total}").format(
+                completed=completed,
+                total=total,
+            )
+        )
+
+    def _hide_scan_progress(self) -> None:
+        progress_bar = getattr(self, "_scan_progress_bar", None)
+        if progress_bar is not None:
+            progress_bar.setVisible(False)
+
+    @Slot(int, int, int)
+    def _on_scan_progress(self, generation: int, completed: int, total: int) -> None:
+        if generation != self._size_generation or total <= 0:
+            return
+        self._show_scan_progress(completed, total)
 
     @Slot(int, object)
     def _on_scan_ready(self, generation: int, nodes: object) -> None:
@@ -330,6 +378,13 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         if nodes:
             repositories_list = self._model.repositories()
             self._pending_size_jobs = len(repositories_list)
+            self._size_progress_total = len(repositories_list)
+            if repositories_list:
+                self._scan_progress_bar.setRange(0, len(repositories_list))
+                self._scan_progress_bar.setValue(0)
+                self._scan_progress_bar.setVisible(True)
+            else:
+                self._hide_scan_progress()
             for repository in repositories_list:
                 self._thread_pool.start(
                     SizeWorker(
@@ -341,6 +396,8 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
                 )
         else:
             self._pending_size_jobs = 0
+            self._size_progress_total = 0
+            self._hide_scan_progress()
         self._save_cache()
 
     @Slot(int, str, int, int, int, int, int, str, str)
@@ -369,7 +426,11 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         if not from_cache and signature:
             self._cache.put(path, size, deps_size, signature, language)
         self._pending_size_jobs = max(0, self._pending_size_jobs - 1)
+        if self._size_progress_total > 0:
+            self._scan_progress_bar.setValue(self._size_progress_total - self._pending_size_jobs)
         if self._pending_size_jobs == 0:
+            self._size_progress_total = 0
+            self._hide_scan_progress()
             self._save_cache()
 
     def closeEvent(self, event: QCloseEvent) -> None:

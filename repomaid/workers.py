@@ -83,6 +83,7 @@ class SizeWorker(QRunnable):
 
 
 class ScanSignals(QObject):
+    scan_progress = Signal(int, int, int)
     scan_ready = Signal(int, object)
 
 
@@ -106,12 +107,17 @@ class ScanWorker(QRunnable):
 
     def run(self) -> None:
         nodes: list[RepositoryNode] = []
-        for folder in self._folders:
+        total = len(self._folders)
+        if total > 0:
+            self._signals.scan_progress.emit(self._generation, 0, total)
+        for completed, folder in enumerate(self._folders, start=1):
             try:
                 node = self._scan(folder, include_size=False)
             except OSError:
-                continue
-            nodes.append(apply_cached_metadata(node, self._cache))
+                pass
+            else:
+                nodes.append(apply_cached_metadata(node, self._cache))
+            self._signals.scan_progress.emit(self._generation, completed, total)
         self._signals.scan_ready.emit(self._generation, nodes)
 
 
