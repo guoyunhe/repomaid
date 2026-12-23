@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import QApplication, QHeaderView, QMessageBox, QScrollArea
 
 from repomaid import APP_NAME, languages, repositories
+from repomaid import cleanup_actions as cleanup_actions_module
 from repomaid import window as window_module
 from repomaid.cleanup import CleanupPlan, format_cleanup_plan
 from repomaid.cleanup_confirm_dialog import CleanupConfirmDialog
@@ -369,6 +370,69 @@ def test_window_cleanup_settings_and_auto_clean(qapp: QApplication, tmp_path: Pa
     assert not old_repo.exists()
     assert (fresh / "node_modules" / "index.js").exists()
 
+    window.close()
+
+
+def test_auto_cleanup_runs_asynchronously_with_progress(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    now = datetime.now().astimezone()
+    old_repo = root / "old-repo"
+    (old_repo / ".git").mkdir(parents=True)
+    (old_repo / "file.txt").write_text("old\n", encoding="utf-8")
+    old_deps = root / "old-deps"
+    (old_deps / ".git").mkdir(parents=True)
+    (old_deps / "node_modules").mkdir()
+    (old_deps / "node_modules" / "pkg.js").write_text("module\n", encoding="utf-8")
+    for path, age_days in ((old_repo, 40), (old_deps, 10)):
+        timestamp = (now - timedelta(days=age_days)).timestamp()
+        os.utime(path / ".git", (timestamp, timestamp))
+
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.set_cleanup_days(5, 30)
+    assert config.save()
+
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+    window.show()
+
+    main_thread = threading.get_ident()
+    worker_threads: list[int] = []
+    original_execute = cleanup_actions_module.execute_cleanup
+
+    def slow_execute(plan, *, progress=None):
+        worker_threads.append(threading.get_ident())
+        total = len(plan.clean_repositories) + len(plan.clean_dependencies)
+        if progress is not None:
+            progress(1, total)
+        time.sleep(0.2)
+        result = original_execute(plan)
+        if progress is not None:
+            progress(total, total)
+        return result
+
+    monkeypatch.setattr(cleanup_actions_module, "execute_cleanup", slow_execute)
+
+    started = time.monotonic()
+    result = window.run_auto_cleanup()
+    assert time.monotonic() - started < 0.1
+    assert window._cleanup_in_progress
+    assert window._cleanup_progress_bar.isVisible()
+    assert not window._auto_clean_button.isEnabled()
+
+    assert wait_for(qapp, lambda: window._cleanup_progress_bar.value() == 1)
+    assert window._cleanup_progress_bar.maximum() == 2
+    assert wait_for(qapp, lambda: not window._cleanup_in_progress)
+
+    assert worker_threads and all(thread_id != main_thread for thread_id in worker_threads)
+    assert [repository.name for repository in result.cleaned_repositories] == ["old-repo"]
+    assert [repository.name for repository in result.cleaned_dependencies] == ["old-deps"]
+    assert not old_repo.exists()
+    assert not (old_deps / "node_modules").exists()
+    assert not window._cleanup_progress_bar.isVisible()
+    assert window._auto_clean_button.isEnabled()
     window.close()
 
 

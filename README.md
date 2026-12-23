@@ -10,7 +10,8 @@ Git repositories spotless by sweeping away stale projects.
 - 🌿 Detect uncommitted changes and unpushed local commits
 - 🧠 Detect the main programming language by file extension
 - 🔃 Sort by name, size, dependencies, last modified time, Git status, or language
-- 🧹 Auto clean stale dependencies or repositories with configurable thresholds
+- 🧹 Auto clean stale dependencies or repositories asynchronously with progress and
+  configurable thresholds
 - ⚡ Cache results and refresh in background threads for fast startup
 - 🌐 Localized in Simplified Chinese (`zh_CN`) and Traditional Chinese (`zh_TW`)
 

@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 
 from repomaid import APP_ID, APP_NAME, __version__
 from repomaid.cache import Cache
-from repomaid.cleanup_actions import CleanupActionsMixin
+from repomaid.cleanup_actions import CleanupActionsMixin, CleanupResultHandle
 from repomaid.cleanup_settings_bar import CleanupSettingsBar
 from repomaid.config import Config, normalize_folder
 from repomaid.empty_state_widget import EmptyStateWidget
@@ -35,6 +35,7 @@ from repomaid.repositories import RepositoryNode, count_repositories, scan_folde
 from repomaid.repository_tree_view import RepositoryTreeView
 from repomaid.resources import app_icon
 from repomaid.workers import (
+    CleanupSignals,
     ScanSignals,
     ScanWorker,
     SizeSignals,
@@ -63,7 +64,13 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         self._size_signals.size_ready.connect(self._on_size_ready)
         self._scan_signals = ScanSignals()
         self._scan_signals.scan_ready.connect(self._on_scan_ready)
+        self._cleanup_signals = CleanupSignals()
+        self._cleanup_signals.progress.connect(self._on_cleanup_progress)
+        self._cleanup_signals.finished.connect(self._on_cleanup_finished)
         self._size_generation = 0
+        self._cleanup_generation = 0
+        self._cleanup_in_progress = False
+        self._cleanup_handles: dict[int, CleanupResultHandle] = {}
         self._thread_pool = QThreadPool(self)
         self._thread_pool.setMaxThreadCount(max(2, min(8, os.cpu_count() or 2)))
 
@@ -112,6 +119,7 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         self._dependency_days_spin = self._cleanup_bar.dependency_spin
         self._repository_days_spin = self._cleanup_bar.repository_spin
         self._auto_clean_button = self._cleanup_bar.auto_clean_button
+        self._cleanup_progress_bar = self._cleanup_bar.progress_bar
 
         divider = QFrame(self)
         divider.setFrameShape(QFrame.Shape.HLine)
@@ -366,6 +374,7 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._size_generation += 1
+        self._cleanup_generation += 1
         self._thread_pool.clear()
         self._save_cache()
         super().closeEvent(event)

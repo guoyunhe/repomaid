@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: me.guoyunhe.repomaid\n"
 "Report-Msgid-Bugs-To: https://github.com/guoyunhe/repomaid/issues\n"
-"POT-Creation-Date: 2026-12-23 21:41+0800\n"
+"POT-Creation-Date: 2026-12-23 22:55+0800\n"
 "PO-Revision-Date: 2026-12-23 21:45+0800\n"
 "Last-Translator: Guo Yunhe <i@guoyunhe.me>\n"
 "Language-Team: Chinese\n"
@@ -295,6 +295,10 @@ msgstr "自動清理"
 #: repomaid/cleanup_settings_bar.py
 msgid "Clean stale dependencies and repositories"
 msgstr "清理過期相依性和儲存庫"
+
+#: repomaid/cleanup_settings_bar.py
+msgid "Cleanup progress"
+msgstr "清理進度"
 
 #: repomaid/empty_state_widget.py
 msgid "No repositories yet"

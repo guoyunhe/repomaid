@@ -1,7 +1,14 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSpinBox, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QSpinBox,
+    QWidget,
+)
 
 from repomaid.i18n import _
 from repomaid.resources import broom_icon
@@ -35,6 +42,14 @@ class CleanupSettingsBar(QWidget):
             lambda _checked=False: self.auto_clean_requested.emit()
         )
 
+        self.progress_bar = QProgressBar(self)
+        self.progress_bar.setObjectName("cleanupProgressBar")
+        self.progress_bar.setFixedWidth(160)
+        self.progress_bar.setRange(0, 1)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setVisible(False)
+        self.progress_bar.setAccessibleName(_("Cleanup progress"))
+
         layout = QHBoxLayout(self)
         layout.setContentsMargins(32, 0, 32, 12)
         layout.setSpacing(8)
@@ -44,6 +59,7 @@ class CleanupSettingsBar(QWidget):
         layout.addWidget(repository_label)
         layout.addWidget(self.repository_spin)
         layout.addStretch(1)
+        layout.addWidget(self.progress_bar)
         layout.addWidget(self.auto_clean_button)
 
     @property

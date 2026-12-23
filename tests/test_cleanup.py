@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from repomaid.cleanup import plan_cleanup, run_cleanup
+from repomaid.cleanup import execute_cleanup, plan_cleanup, run_cleanup
 from repomaid.repositories import Repository
 
 
@@ -86,6 +86,34 @@ def test_run_cleanup_removes_dependencies_or_whole_repository(tmp_path: Path) ->
     assert (old_deps / "src" / "main.py").exists()
     assert not old_repo.exists()
     assert (fresh / "node_modules" / "index.js").exists()
+
+
+def test_execute_cleanup_reports_progress(tmp_path: Path) -> None:
+    now = datetime.now(UTC)
+    old_deps = tmp_path / "old-deps"
+    _make_repository(old_deps)
+    (old_deps / "node_modules").mkdir()
+    old_repo = tmp_path / "old-repo"
+    _make_repository(old_repo)
+
+    plan = plan_cleanup(
+        [
+            Repository(old_deps, now - timedelta(days=10), deps_size=16),
+            Repository(old_repo, now - timedelta(days=40), size=32),
+        ],
+        dependency_days=5,
+        repository_days=30,
+        now=now,
+    )
+    events: list[tuple[int, int]] = []
+
+    result = execute_cleanup(
+        plan, progress=lambda completed, total: events.append((completed, total))
+    )
+
+    assert [repository.name for repository in result.cleaned_repositories] == ["old-repo"]
+    assert [repository.name for repository in result.cleaned_dependencies] == ["old-deps"]
+    assert events == [(0, 2), (1, 2), (2, 2)]
 
 
 def test_plan_cleanup_skips_protected_repositories() -> None:

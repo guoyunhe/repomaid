@@ -6,8 +6,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, Signal
 
-from repomaid import languages, repositories
+from repomaid import cleanup, languages, repositories
 from repomaid.cache import Cache, CacheEntry, repository_signature
+from repomaid.cleanup import CleanupPlan, CleanupResult
 from repomaid.git import get_repository_status
 from repomaid.repositories import (
     Repository,
@@ -112,3 +113,36 @@ class ScanWorker(QRunnable):
                 continue
             nodes.append(apply_cached_metadata(node, self._cache))
         self._signals.scan_ready.emit(self._generation, nodes)
+
+
+class CleanupSignals(QObject):
+    progress = Signal(int, int, int)
+    finished = Signal(int, object)
+
+
+class CleanupWorker(QRunnable):
+    def __init__(
+        self,
+        signals: CleanupSignals,
+        generation: int,
+        plan: CleanupPlan,
+        *,
+        execute: Callable[..., CleanupResult] | None = None,
+    ) -> None:
+        super().__init__()
+        self.setAutoDelete(True)
+        self._signals = signals
+        self._generation = generation
+        self._plan = plan
+        self._execute = execute
+
+    def run(self) -> None:
+        def report(completed: int, total: int) -> None:
+            self._signals.progress.emit(self._generation, completed, total)
+
+        execute = self._execute or cleanup.execute_cleanup
+        try:
+            result = execute(self._plan, progress=report)
+        except Exception as error:
+            result = CleanupResult(errors=(str(error),))
+        self._signals.finished.emit(self._generation, result)

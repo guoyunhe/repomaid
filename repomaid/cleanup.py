@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
@@ -12,6 +13,8 @@ from repomaid.repositories import Repository, dependency_directories, format_siz
 from repomaid.trash import move_to_trash
 
 SECONDS_PER_DAY = 24 * 60 * 60
+
+CleanupProgress = Callable[[int, int], None]
 
 
 class CleanupStatus(StrEnum):
@@ -123,10 +126,18 @@ def clean_repository(repository: Repository) -> None:
     move_repository_to_trash(repository)
 
 
-def execute_cleanup(plan: CleanupPlan) -> CleanupResult:
+def execute_cleanup(
+    plan: CleanupPlan,
+    *,
+    progress: CleanupProgress | None = None,
+) -> CleanupResult:
     cleaned_dependencies: list[Repository] = []
     cleaned_repositories: list[Repository] = []
     errors: list[str] = []
+    total = len(plan.clean_repositories) + len(plan.clean_dependencies)
+    completed = 0
+    if progress is not None:
+        progress(completed, total)
 
     for repository in plan.clean_repositories:
         try:
@@ -135,6 +146,9 @@ def execute_cleanup(plan: CleanupPlan) -> CleanupResult:
             errors.append(f"{repository.path}: {error}")
         else:
             cleaned_repositories.append(repository)
+        completed += 1
+        if progress is not None:
+            progress(completed, total)
 
     for repository in plan.clean_dependencies:
         try:
@@ -144,6 +158,9 @@ def execute_cleanup(plan: CleanupPlan) -> CleanupResult:
         else:
             if removed:
                 cleaned_dependencies.append(repository)
+        completed += 1
+        if progress is not None:
+            progress(completed, total)
 
     return CleanupResult(
         tuple(cleaned_dependencies),
@@ -159,6 +176,7 @@ def run_cleanup(
     repository_days: int,
     now: datetime | None = None,
     verify_status: bool = True,
+    progress: CleanupProgress | None = None,
 ) -> CleanupResult:
     checked_repositories: list[Repository] = []
     for repository in repositories:
@@ -183,7 +201,7 @@ def run_cleanup(
         repository_days=repository_days,
         now=now,
     )
-    return execute_cleanup(plan)
+    return execute_cleanup(plan, progress=progress)
 
 
 def format_cleanup_plan(plan: CleanupPlan, *, include_estimate: bool = True) -> str:

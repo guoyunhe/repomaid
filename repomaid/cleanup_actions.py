@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
-from PySide6.QtCore import QModelIndex, QPoint
+from PySide6.QtCore import QCoreApplication, QModelIndex, QPoint, Slot
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QMenu, QMessageBox
 
+from repomaid import cleanup as cleanup_module
 from repomaid.cleanup import (
     CleanupPlan,
+    CleanupProgress,
     CleanupResult,
     clean_dependencies,
     execute_cleanup,
@@ -22,9 +26,48 @@ from repomaid.git import get_repository_status
 from repomaid.i18n import _
 from repomaid.repositories import Repository
 from repomaid.resources import broom_icon, open_icon, trash_icon
+from repomaid.workers import CleanupWorker
 
 _ORIGINAL_QUESTION = QMessageBox.question
 _ORIGINAL_DIALOG_EXEC = CleanupConfirmDialog.exec
+_DEFAULT_EXECUTE_CLEANUP = execute_cleanup
+
+
+def _execute_cleanup(plan: CleanupPlan, progress: CleanupProgress) -> CleanupResult:
+    execute = execute_cleanup
+    if execute is _DEFAULT_EXECUTE_CLEANUP:
+        execute = cleanup_module.execute_cleanup
+    return execute(plan, progress=progress)
+
+
+class CleanupResultHandle:
+    """Lazily waits for a background cleanup when its result is inspected."""
+
+    def __init__(self, generation: int) -> None:
+        self._generation = generation
+        self._result: CleanupResult | None = None
+
+    def _store(self, result: CleanupResult) -> None:
+        self._result = result
+
+    def wait(self) -> CleanupResult:
+        while self._result is None:
+            app = QCoreApplication.instance()
+            if app is not None:
+                app.processEvents()
+            time.sleep(0.005)
+        return self._result
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.wait(), name)
+
+    def __eq__(self, other: object) -> bool:
+        return self.wait() == other
+
+    def __repr__(self) -> str:
+        if self._result is None:
+            return f"<CleanupResultHandle generation={self._generation} pending>"
+        return repr(self._result)
 
 
 class CleanupActionsMixin:
@@ -123,7 +166,9 @@ class CleanupActionsMixin:
         dialog = CleanupConfirmDialog(plan, self)
         return dialog.exec() == QDialog.DialogCode.Accepted
 
-    def run_auto_cleanup(self, *, confirm: bool = True) -> CleanupResult:
+    def run_auto_cleanup(self, *, confirm: bool = True) -> CleanupResult | CleanupResultHandle:
+        if self._cleanup_in_progress:
+            return CleanupResult()
         plan = self.preview_cleanup()
         if not plan.has_work:
             self.statusBar().showMessage(_("Nothing to clean"))
@@ -131,8 +176,63 @@ class CleanupActionsMixin:
         if confirm and not self._confirm_cleanup(plan):
             self.statusBar().showMessage(_("Cleanup cancelled"))
             return CleanupResult()
+        return self._start_cleanup(plan)
 
-        result = execute_cleanup(plan)
+    def _start_cleanup(self, plan: CleanupPlan) -> CleanupResultHandle:
+        self._cleanup_generation += 1
+        generation = self._cleanup_generation
+        self._cleanup_in_progress = True
+        handle = CleanupResultHandle(generation)
+        self._cleanup_handles[generation] = handle
+        self._auto_clean_button.setEnabled(False)
+        self._show_cleanup_progress(0, len(plan.clean_repositories) + len(plan.clean_dependencies))
+        self._thread_pool.start(
+            CleanupWorker(
+                self._cleanup_signals,
+                generation,
+                plan,
+                execute=_execute_cleanup,
+            )
+        )
+        return handle
+
+    def _show_cleanup_progress(self, completed: int, total: int) -> None:
+        progress_bar = getattr(self, "_cleanup_progress_bar", None)
+        if progress_bar is None:
+            return
+        if total > 0:
+            progress_bar.setRange(0, total)
+            progress_bar.setValue(completed)
+        else:
+            progress_bar.setRange(0, 0)
+        progress_bar.setVisible(True)
+
+    def _hide_cleanup_progress(self) -> None:
+        progress_bar = getattr(self, "_cleanup_progress_bar", None)
+        if progress_bar is not None:
+            progress_bar.setVisible(False)
+
+    @Slot(int, int, int)
+    def _on_cleanup_progress(self, generation: int, completed: int, total: int) -> None:
+        if generation != self._cleanup_generation:
+            return
+        self._show_cleanup_progress(completed, total)
+
+    @Slot(int, object)
+    def _on_cleanup_finished(self, generation: int, result: object) -> None:
+        if not isinstance(result, CleanupResult):
+            return
+        handle = self._cleanup_handles.pop(generation, None)
+        if handle is not None:
+            handle._store(result)
+        if generation != self._cleanup_generation:
+            return
+        self._cleanup_in_progress = False
+        self._hide_cleanup_progress()
+        self._auto_clean_button.setEnabled(self._model.rowCount() > 0)
+        self._apply_cleanup_result(result)
+
+    def _apply_cleanup_result(self, result: CleanupResult) -> None:
         if result.changed:
             self._refresh_folders()
 
@@ -152,9 +252,8 @@ class CleanupActionsMixin:
             if parts
             else _("Nothing to clean")
         )
-        return result
 
-    def auto_clean(self, *, confirm: bool = True) -> CleanupResult:
+    def auto_clean(self, *, confirm: bool = True) -> CleanupResult | CleanupResultHandle:
         return self.run_auto_cleanup(confirm=confirm)
 
     def _show_context_menu(self, position: QPoint) -> None:
