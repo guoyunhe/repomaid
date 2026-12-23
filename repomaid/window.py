@@ -208,6 +208,9 @@ class MainWindow(QMainWindow):
         self._repository_days_spin.valueChanged.connect(self._on_repository_days_changed)
 
         self._auto_clean_button = QPushButton(_("Auto Clean"), self)
+        self._auto_clean_button.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_TrashIcon)
+        )
         self._auto_clean_button.setAutoDefault(False)
         self._auto_clean_button.setAccessibleName(_("Clean stale dependencies and repositories"))
         self._auto_clean_button.clicked.connect(self.run_auto_cleanup)

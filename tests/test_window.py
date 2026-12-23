@@ -761,3 +761,9 @@ def test_cleanup_confirm_dialog_has_scrollable_details(qapp: QApplication, tmp_p
     assert str(tmp_path / "old-0") in dialog.details_text
     assert str(tmp_path / "old-20") in dialog.details_text
     dialog.close()
+
+
+def test_auto_clean_button_has_icon(qapp: QApplication, tmp_path: Path) -> None:
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    assert not window._auto_clean_button.icon().isNull()
+    window.close()
