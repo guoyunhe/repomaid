@@ -478,10 +478,15 @@ def test_auto_cleanup_runs_asynchronously_with_progress(
     assert time.monotonic() - started < 0.1
     assert window._cleanup_in_progress
     assert window._cleanup_progress_bar.isVisible()
+    assert window._cleanup_status_progress_bar.isVisible()
+    assert window._cleanup_status_progress_label.isVisible()
+    assert window._cleanup_status_progress_label.text() == "Cleaning"
     assert not window._auto_clean_button.isEnabled()
 
     assert wait_for(qapp, lambda: window._cleanup_progress_bar.value() == 1)
     assert window._cleanup_progress_bar.maximum() == 2
+    assert window._cleanup_status_progress_bar.value() == 1
+    assert window._cleanup_status_progress_bar.maximum() == 2
     assert wait_for(qapp, lambda: not window._cleanup_in_progress)
 
     assert worker_threads and all(thread_id != main_thread for thread_id in worker_threads)
@@ -490,6 +495,8 @@ def test_auto_cleanup_runs_asynchronously_with_progress(
     assert not old_repo.exists()
     assert not (old_deps / "node_modules").exists()
     assert not window._cleanup_progress_bar.isVisible()
+    assert not window._cleanup_status_progress_bar.isVisible()
+    assert not window._cleanup_status_progress_label.isVisible()
     assert window._auto_clean_button.isEnabled()
     window.close()
 
@@ -1056,9 +1063,12 @@ def test_startup_scan_shows_progress_in_status_bar(
     assert window._scan_progress_bar.value() == 0
     assert not window._scan_progress_bar.isHidden()
 
+    assert window._scan_progress_label.text() == "Scanning"
+    assert not window._scan_progress_label.isHidden()
     assert wait_for(qapp, lambda: window.statusBar().currentMessage() == "Scanning folders: 1/2")
     assert wait_for(qapp, lambda: window.repository_model.rowCount() == 2)
     assert wait_for(qapp, lambda: window._scan_progress_bar.isHidden())
+    assert window._scan_progress_label.isHidden()
     assert window.statusBar().currentMessage() == "Found 2 repositories in 2 folders"
     window.close()
 

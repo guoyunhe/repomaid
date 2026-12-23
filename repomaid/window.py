@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
     QFrame,
+    QLabel,
     QMainWindow,
     QMessageBox,
     QProgressBar,
@@ -151,6 +152,9 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         central_layout.addWidget(self._content, 1)
         self.setCentralWidget(central)
 
+        self._scan_progress_label = QLabel(_("Scanning"), self)
+        self._scan_progress_label.setObjectName("scanProgressLabel")
+        self._scan_progress_label.setVisible(False)
         self._scan_progress_bar = QProgressBar(self)
         self._scan_progress_bar.setObjectName("scanProgressBar")
         self._scan_progress_bar.setFixedWidth(160)
@@ -158,7 +162,21 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         self._scan_progress_bar.setValue(0)
         self._scan_progress_bar.setVisible(False)
         self._scan_progress_bar.setAccessibleName(_("Scan progress"))
+        self.statusBar().addPermanentWidget(self._scan_progress_label)
         self.statusBar().addPermanentWidget(self._scan_progress_bar)
+
+        self._cleanup_status_progress_label = QLabel(_("Cleaning"), self)
+        self._cleanup_status_progress_label.setObjectName("cleanupStatusProgressLabel")
+        self._cleanup_status_progress_label.setVisible(False)
+        self._cleanup_status_progress_bar = QProgressBar(self)
+        self._cleanup_status_progress_bar.setObjectName("cleanupStatusProgressBar")
+        self._cleanup_status_progress_bar.setFixedWidth(160)
+        self._cleanup_status_progress_bar.setRange(0, 1)
+        self._cleanup_status_progress_bar.setValue(0)
+        self._cleanup_status_progress_bar.setVisible(False)
+        self._cleanup_status_progress_bar.setAccessibleName(_("Cleanup progress"))
+        self.statusBar().addPermanentWidget(self._cleanup_status_progress_label)
+        self.statusBar().addPermanentWidget(self._cleanup_status_progress_bar)
 
     def _build_actions(self) -> None:
         scan_action = QAction(_("Scan Folder…"), self)
@@ -306,10 +324,14 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         nodes = self._scan_remembered_folders()
         self._apply_scanned_nodes(generation, nodes)
 
+    def _set_scan_progress_visible(self, visible: bool) -> None:
+        self._scan_progress_label.setVisible(visible)
+        self._scan_progress_bar.setVisible(visible)
+
     def _show_scan_progress(self, completed: int, total: int) -> None:
         self._scan_progress_bar.setRange(0, total)
         self._scan_progress_bar.setValue(completed)
-        self._scan_progress_bar.setVisible(True)
+        self._set_scan_progress_visible(True)
         self.statusBar().showMessage(
             _("Scanning folders: {completed}/{total}").format(
                 completed=completed,
@@ -320,7 +342,7 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
     def _hide_scan_progress(self) -> None:
         progress_bar = getattr(self, "_scan_progress_bar", None)
         if progress_bar is not None:
-            progress_bar.setVisible(False)
+            self._set_scan_progress_visible(False)
 
     @Slot(int, int, int)
     def _on_scan_progress(self, generation: int, completed: int, total: int) -> None:
@@ -382,7 +404,7 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
             if repositories_list:
                 self._scan_progress_bar.setRange(0, len(repositories_list))
                 self._scan_progress_bar.setValue(0)
-                self._scan_progress_bar.setVisible(True)
+                self._set_scan_progress_visible(True)
             else:
                 self._hide_scan_progress()
             for repository in repositories_list:

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: me.guoyunhe.repomaid\n"
 "Report-Msgid-Bugs-To: https://github.com/guoyunhe/repomaid/issues\n"
-"POT-Creation-Date: 2026-12-23 23:11+0800\n"
+"POT-Creation-Date: 2026-12-23 23:39+0800\n"
 "PO-Revision-Date: 2026-12-23 21:45+0800\n"
 "Last-Translator: Guo Yunhe <i@guoyunhe.me>\n"
 "Language-Team: Chinese\n"
@@ -89,8 +89,20 @@ msgid "Clean"
 msgstr "清理"
 
 #: repomaid/window.py
+msgid "Scanning"
+msgstr "正在扫描"
+
+#: repomaid/window.py
 msgid "Scan progress"
 msgstr "扫描进度"
+
+#: repomaid/window.py
+msgid "Cleaning"
+msgstr "正在清理"
+
+#: repomaid/window.py repomaid/cleanup_settings_bar.py
+msgid "Cleanup progress"
+msgstr "清理进度"
 
 #: repomaid/window.py repomaid/header_bar.py
 msgid "Scan Folder…"
@@ -304,10 +316,6 @@ msgstr "仓库清理时间（天）"
 #: repomaid/cleanup_settings_bar.py
 msgid "Clean stale dependencies and repositories"
 msgstr "清理过期依赖和仓库"
-
-#: repomaid/cleanup_settings_bar.py
-msgid "Cleanup progress"
-msgstr "清理进度"
 
 #: repomaid/empty_state_widget.py
 msgid "No repositories yet"

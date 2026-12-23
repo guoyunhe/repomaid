@@ -210,21 +210,33 @@ class CleanupActionsMixin:
         )
         return handle
 
+    def _cleanup_progress_bars(self) -> tuple[Any, ...]:
+        return (
+            getattr(self, "_cleanup_progress_bar", None),
+            getattr(self, "_cleanup_status_progress_bar", None),
+        )
+
+    def _set_cleanup_progress_visible(self, visible: bool) -> None:
+        for progress_bar in self._cleanup_progress_bars():
+            if progress_bar is not None:
+                progress_bar.setVisible(visible)
+        label = getattr(self, "_cleanup_status_progress_label", None)
+        if label is not None:
+            label.setVisible(visible)
+
     def _show_cleanup_progress(self, completed: int, total: int) -> None:
-        progress_bar = getattr(self, "_cleanup_progress_bar", None)
-        if progress_bar is None:
-            return
-        if total > 0:
-            progress_bar.setRange(0, total)
-            progress_bar.setValue(completed)
-        else:
-            progress_bar.setRange(0, 0)
-        progress_bar.setVisible(True)
+        for progress_bar in self._cleanup_progress_bars():
+            if progress_bar is None:
+                continue
+            if total > 0:
+                progress_bar.setRange(0, total)
+                progress_bar.setValue(completed)
+            else:
+                progress_bar.setRange(0, 0)
+        self._set_cleanup_progress_visible(True)
 
     def _hide_cleanup_progress(self) -> None:
-        progress_bar = getattr(self, "_cleanup_progress_bar", None)
-        if progress_bar is not None:
-            progress_bar.setVisible(False)
+        self._set_cleanup_progress_visible(False)
 
     @Slot(int, int, int)
     def _on_cleanup_progress(self, generation: int, completed: int, total: int) -> None:

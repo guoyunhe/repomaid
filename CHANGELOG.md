@@ -9,14 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Run automatic cleanup asynchronously and show a progress bar so the interface stays
-  responsive.
-- Show folder scan progress in the status bar during startup and after adding a folder.
+- Run auto cleanup asynchronously and show scan and cleanup progress in the status bar.
 
 ### Fixed
 
-- Skip repositories without dependencies when planning dependency cleanup.
-- Show a message box when Auto Clean finds nothing to clean.
+- Skip repositories without dependencies during cleanup.
+- Show a message box when nothing is cleaned.
 
 ## [0.1.0] - 2026-12-23
 
