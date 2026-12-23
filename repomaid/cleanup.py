@@ -9,6 +9,7 @@ from pathlib import Path
 from repomaid.git import get_repository_status
 from repomaid.i18n import _
 from repomaid.repositories import Repository, dependency_directories, format_size
+from repomaid.trash import move_to_trash
 
 SECONDS_PER_DAY = 24 * 60 * 60
 
@@ -114,8 +115,12 @@ def clean_dependencies(repository: Repository) -> tuple[Path, ...]:
     return tuple(removed)
 
 
+def move_repository_to_trash(repository: Repository) -> Path:
+    return move_to_trash(repository.path)
+
+
 def clean_repository(repository: Repository) -> None:
-    shutil.rmtree(repository.path)
+    move_repository_to_trash(repository)
 
 
 def execute_cleanup(plan: CleanupPlan) -> CleanupResult:

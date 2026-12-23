@@ -23,6 +23,8 @@ then click **Auto Clean**:
 - The age is measured from each repository's last modified time.
 - Before cleanup, a confirmation dialog with scrollable details lists the dependency
   folders to remove, the repositories to delete, and the estimated space to be freed.
+- Repository context-menu actions allow cleaning dependencies or moving the repository to
+  the system trash immediately.
 - Last modified timestamps are colored using Linux theme-aware warning and error colors:
   warning when dependencies are due for cleanup, error when the repository is due for
   cleanup.

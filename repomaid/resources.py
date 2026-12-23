@@ -17,6 +17,30 @@ def _icon_fallback_paths() -> tuple[Path, ...]:
     )
 
 
+def _theme_icon(theme_names: tuple[str, ...]) -> QIcon:
+    for name in theme_names:
+        icon = QIcon.fromTheme(name)
+        if not icon.isNull():
+            return icon
+    return QIcon()
+
+
+def broom_icon() -> QIcon:
+    return _theme_icon(("edit-clear-history", "edit-clear", "broom"))
+
+
+def folder_open_icon() -> QIcon:
+    return _theme_icon(("folder-open", "document-open-folder", "folder"))
+
+
+def open_icon() -> QIcon:
+    return _theme_icon(("document-open", "folder-open", "system-run"))
+
+
+def trash_icon() -> QIcon:
+    return _theme_icon(("user-trash", "edit-delete", "trash"))
+
+
 def app_icon() -> QIcon:
     icon = QIcon.fromTheme(APP_ID)
     if not icon.isNull():

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -38,7 +39,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QStackedWidget,
-    QStyle,
     QTreeView,
     QVBoxLayout,
     QWidget,
@@ -49,8 +49,10 @@ from repomaid.cache import SizeCache, repository_signature
 from repomaid.cleanup import (
     CleanupPlan,
     CleanupResult,
+    clean_dependencies,
     execute_cleanup,
     format_cleanup_plan,
+    move_repository_to_trash,
     plan_cleanup,
 )
 from repomaid.cleanup_confirm_dialog import CleanupConfirmDialog
@@ -58,8 +60,19 @@ from repomaid.config import Config, normalize_folder
 from repomaid.git import get_repository_status
 from repomaid.i18n import _
 from repomaid.model import RepositoryTreeModel
-from repomaid.repositories import RepositoryNode, count_repositories, scan_folder_tree
-from repomaid.resources import app_icon
+from repomaid.repositories import (
+    Repository,
+    RepositoryNode,
+    count_repositories,
+    scan_folder_tree,
+)
+from repomaid.resources import (
+    app_icon,
+    broom_icon,
+    folder_open_icon,
+    open_icon,
+    trash_icon,
+)
 
 _ORIGINAL_QUESTION = QMessageBox.question
 _ORIGINAL_DIALOG_EXEC = CleanupConfirmDialog.exec
@@ -178,7 +191,7 @@ class MainWindow(QMainWindow):
         text_layout.addWidget(subtitle)
 
         self._scan_button = QPushButton(_("Scan Folder…"), self)
-        self._scan_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
+        self._scan_button.setIcon(folder_open_icon())
         self._scan_button.setAutoDefault(False)
         self._scan_button.setAccessibleName(_("Add folder to scan for Git repositories"))
         self._scan_button.clicked.connect(self.choose_folder)
@@ -208,9 +221,7 @@ class MainWindow(QMainWindow):
         self._repository_days_spin.valueChanged.connect(self._on_repository_days_changed)
 
         self._auto_clean_button = QPushButton(_("Auto Clean"), self)
-        self._auto_clean_button.setIcon(
-            self.style().standardIcon(QStyle.StandardPixmap.SP_TrashIcon)
-        )
+        self._auto_clean_button.setIcon(broom_icon())
         self._auto_clean_button.setAutoDefault(False)
         self._auto_clean_button.setAccessibleName(_("Clean stale dependencies and repositories"))
         self._auto_clean_button.clicked.connect(self.run_auto_cleanup)
@@ -652,23 +663,96 @@ class MainWindow(QMainWindow):
         index = self._tree_view.indexAt(position)
         if not index.isValid():
             return
+        menu = self._build_context_menu(index)
+        menu.exec(self._tree_view.viewport().mapToGlobal(position))
 
+    def _build_context_menu(self, index: QModelIndex) -> QMenu:
         menu = QMenu(self)
-        if self._model.repository_at(index) is not None:
+        repository = self._model.repository_at(index)
+        if repository is not None:
             open_action = menu.addAction(_("Open Repository"))
+            open_action.setIcon(open_icon())
             open_action.triggered.connect(lambda _checked=False: self._open_repository(index))
 
-        root_path = self._model.root_path_at(index)
-        if root_path is not None:
-            remove_action = menu.addAction(_("Remove Folder"))
-            remove_action.triggered.connect(lambda _checked=False: self.remove_folder(root_path))
-        menu.exec(self._tree_view.viewport().mapToGlobal(position))
+            clean_action = menu.addAction(_("Clean Dependencies"))
+            clean_action.setIcon(broom_icon())
+            clean_action.triggered.connect(
+                lambda _checked=False, repo=repository: self.clean_repository_dependencies(repo)
+            )
+
+            delete_action = menu.addAction(_("Delete Repository"))
+            delete_action.setIcon(trash_icon())
+            delete_action.triggered.connect(
+                lambda _checked=False, repo=repository: self.delete_repository(repo)
+            )
+
+        if not self._model.parent(index).isValid():
+            root_path = self._model.path_at(index)
+            if root_path is not None:
+                if not menu.isEmpty():
+                    menu.addSeparator()
+                remove_action = menu.addAction(_("Remove Folder"))
+                remove_action.triggered.connect(
+                    lambda _checked=False: self.remove_folder(root_path)
+                )
+        return menu
+
+    def clean_repository_dependencies(self, repository: Repository | Path) -> tuple[Path, ...]:
+        path = (
+            repository.path
+            if isinstance(repository, Repository)
+            else Path(repository).expanduser().resolve()
+        )
+        if not path.is_dir():
+            return ()
+        repo_object = (
+            repository
+            if isinstance(repository, Repository)
+            else Repository(path, datetime.now().astimezone())
+        )
+        try:
+            removed = clean_dependencies(repo_object)
+        except OSError as error:
+            self.statusBar().showMessage(
+                _("Failed to clean dependencies: {error}").format(error=error)
+            )
+            return ()
+        if removed:
+            self._refresh_folders()
+            self.statusBar().showMessage(_("Cleaned dependencies in {path}").format(path=path))
+        return removed
+
+    def delete_repository(self, repository: Repository | Path) -> bool:
+        path = (
+            repository.path
+            if isinstance(repository, Repository)
+            else Path(repository).expanduser().resolve()
+        )
+        if not path.exists():
+            return False
+        repo_object = (
+            repository
+            if isinstance(repository, Repository)
+            else Repository(path, datetime.now().astimezone())
+        )
+        try:
+            move_repository_to_trash(repo_object)
+        except OSError as error:
+            self.statusBar().showMessage(
+                _("Failed to delete repository: {error}").format(error=error)
+            )
+            return False
+        self._refresh_folders()
+        self.statusBar().showMessage(_("Moved repository to trash: {path}").format(path=path))
+        return True
 
     def _remove_selected(self) -> None:
         index = self._tree_view.currentIndex()
         if not index.isValid():
             return
-        root_path = self._model.root_path_at(index)
+        if self._model.parent(index).isValid():
+            return
+        root_path = self._model.path_at(index)
         if root_path is not None:
             self.remove_folder(root_path)
 

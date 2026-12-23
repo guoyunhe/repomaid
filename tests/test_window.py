@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox, QScrollArea
 
 from repomaid import APP_NAME, languages, repositories
@@ -763,7 +763,106 @@ def test_cleanup_confirm_dialog_has_scrollable_details(qapp: QApplication, tmp_p
     dialog.close()
 
 
-def test_auto_clean_button_has_icon(qapp: QApplication, tmp_path: Path) -> None:
+def test_auto_clean_button_has_icon(qapp: QApplication, tmp_path: Path, monkeypatch) -> None:
+    requested: list[str] = []
+
+    def fake_from_theme(name: str, *args):
+        requested.append(name)
+        icon = QIcon()
+        pixmap = qapp.style().standardIcon(qapp.style().StandardPixmap.SP_FileIcon).pixmap(16, 16)
+        icon.addPixmap(pixmap)
+        return icon
+
+    monkeypatch.setattr(QIcon, "fromTheme", staticmethod(fake_from_theme))
+
     window = MainWindow(config=Config(tmp_path / "config.json"))
     assert not window._auto_clean_button.icon().isNull()
+    assert "edit-clear-history" in requested
+    window.close()
+
+
+def test_repository_context_menu_cleans_dependencies_and_trashes_repo(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    root = tmp_path / "projects"
+    repository_path = root / "repo"
+    (repository_path / ".git").mkdir(parents=True)
+    (repository_path / "src").mkdir()
+    (repository_path / "src" / "main.py").write_text("print('hello')\n", encoding="utf-8")
+    (repository_path / "node_modules" / "pkg").mkdir(parents=True)
+    (repository_path / "node_modules" / "pkg" / "index.js").write_text("module\n", encoding="utf-8")
+
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    window.scan_folder(root)
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    repo_index = model.index(0, 0, root_index)
+
+    menu = window._build_context_menu(repo_index)
+    actions = {action.text(): action for action in menu.actions() if not action.isSeparator()}
+    assert {
+        "Open Repository",
+        "Clean Dependencies",
+        "Delete Repository",
+    } <= set(actions)
+    assert "Remove Folder" not in actions
+
+    actions["Clean Dependencies"].trigger()
+    assert not (repository_path / "node_modules").exists()
+    assert (repository_path / "src" / "main.py").exists()
+
+    actions["Delete Repository"].trigger()
+    assert not repository_path.exists()
+    data_home = Path(os.environ["XDG_DATA_HOME"])
+    assert (data_home / "Trash" / "files" / "repo").is_dir()
+    trash_info = (data_home / "Trash" / "info" / "repo.trashinfo").read_text(encoding="utf-8")
+    assert "[Trash Info]" in trash_info
+    assert "Path=" in trash_info
+
+    window.close()
+
+
+def test_remove_folder_only_available_on_top_level_folders(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    root = tmp_path / "projects"
+    (root / "group" / "repo" / ".git").mkdir(parents=True)
+    (root / "repo-a" / ".git").mkdir(parents=True)
+
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    window.scan_folder(root)
+    model = window.repository_model
+    root_index = model.index(0, 0)
+
+    root_actions = {
+        action.text(): action
+        for action in window._build_context_menu(root_index).actions()
+        if not action.isSeparator()
+    }
+    assert "Remove Folder" in root_actions
+
+    group_index = next(
+        model.index(row, 0, root_index)
+        for row in range(model.rowCount(root_index))
+        if model.data(model.index(row, 0, root_index)) == "group"
+    )
+    child_actions = {
+        action.text(): action
+        for action in window._build_context_menu(group_index).actions()
+        if not action.isSeparator()
+    }
+    assert "Remove Folder" not in child_actions
+
+    repo_index = next(
+        model.index(row, 0, root_index)
+        for row in range(model.rowCount(root_index))
+        if model.data(model.index(row, 0, root_index)) == "repo-a"
+    )
+    repo_actions = {
+        action.text(): action
+        for action in window._build_context_menu(repo_index).actions()
+        if not action.isSeparator()
+    }
+    assert "Remove Folder" not in repo_actions
+
     window.close()

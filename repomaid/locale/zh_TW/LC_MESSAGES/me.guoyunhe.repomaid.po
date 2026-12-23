@@ -198,3 +198,21 @@ msgstr "清理"
 
 msgid "Estimated space to free: {size}"
 msgstr "預計釋放空間：{size}"
+
+msgid "Clean Dependencies"
+msgstr "清理相依性"
+
+msgid "Delete Repository"
+msgstr "刪除儲存庫"
+
+msgid "Failed to clean dependencies: {error}"
+msgstr "清理相依性失敗：{error}"
+
+msgid "Cleaned dependencies in {path}"
+msgstr "已清理 {path} 的相依性"
+
+msgid "Failed to delete repository: {error}"
+msgstr "刪除儲存庫失敗：{error}"
+
+msgid "Moved repository to trash: {path}"
+msgstr "已將儲存庫移至回收桶：{path}"
