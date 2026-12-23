@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
-from repomaid import APP_NAME, repositories
+from repomaid import APP_NAME, languages, repositories
 from repomaid.config import Config
 from repomaid.model import RepositoryTreeModel
 from repomaid.window import MainWindow
@@ -595,3 +595,51 @@ def test_size_cache_seeds_cold_start_and_revalidates(
     )
     assert refreshed_model.data(refreshed_repo_index, refreshed_model.DepsSizeRole) == 512
     refreshed_window.close()
+
+
+def test_language_column_is_detected_and_cached(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    repository = root / "repo"
+    (repository / ".git").mkdir(parents=True)
+    (repository / "src").mkdir()
+    (repository / "src" / "main.py").write_text("print('hello')\n", encoding="utf-8")
+    (repository / "src" / "extra.rs").write_text("fn main() {}\n", encoding="utf-8")
+
+    config_path = tmp_path / "config.json"
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    repo_index = model.index(0, 0, root_index)
+    assert wait_for(qapp, lambda: model.data(repo_index, model.LanguageRole) == "Python")
+    assert (
+        model.data(
+            model.index(0, model.LanguageColumn, root_index),
+            Qt.ItemDataRole.DisplayRole,
+        )
+        == "Python"
+    )
+    window.close()
+
+    calls: list[Path] = []
+    original_detect = languages.detect_main_language
+
+    def tracked_detect(path: Path) -> str:
+        calls.append(path)
+        return original_detect(path)
+
+    monkeypatch.setattr(languages, "detect_main_language", tracked_detect)
+
+    cold_window = MainWindow(config=Config(config_path))
+    cold_model = cold_window.repository_model
+    cold_root_index = cold_model.index(0, 0)
+    cold_repo_index = cold_model.index(0, 0, cold_root_index)
+    assert cold_model.data(cold_repo_index, cold_model.LanguageRole) == "Python"
+    deadline = time.monotonic() + 0.2
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert calls == []
+    cold_window.close()

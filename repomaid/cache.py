@@ -14,6 +14,7 @@ class CachedSize:
     size: int
     deps_size: int
     signature: str
+    language: str = ""
 
 
 def repository_signature(repository: Path) -> str:
@@ -83,11 +84,17 @@ class SizeCache:
         size: int,
         deps_size: int,
         signature: str | None = None,
+        language: str = "",
     ) -> None:
         key = str(Path(repository).expanduser().resolve())
         if signature is None:
             signature = repository_signature(Path(key))
-        entry = CachedSize(size=size, deps_size=deps_size, signature=signature)
+        entry = CachedSize(
+            size=size,
+            deps_size=deps_size,
+            signature=signature,
+            language=language,
+        )
         if self._entries.get(key) == entry:
             return
         self._entries[key] = entry
@@ -126,6 +133,9 @@ class SizeCache:
             size = raw_entry.get("size")
             deps_size = raw_entry.get("deps_size")
             signature = raw_entry.get("signature")
+            language = raw_entry.get("language", "")
+            if not isinstance(language, str):
+                language = ""
             if (
                 isinstance(size, bool)
                 or isinstance(deps_size, bool)
@@ -136,7 +146,7 @@ class SizeCache:
                 or not isinstance(signature, str)
             ):
                 continue
-            self._entries[raw_path] = CachedSize(size, deps_size, signature)
+            self._entries[raw_path] = CachedSize(size, deps_size, signature, language)
 
     def save(self) -> bool:
         if not self._dirty and self.path.exists():
@@ -150,6 +160,7 @@ class SizeCache:
                         "size": entry.size,
                         "deps_size": entry.deps_size,
                         "signature": entry.signature,
+                        "language": entry.language,
                     }
                     for path, entry in self._entries.items()
                 },

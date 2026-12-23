@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__, repositories
+from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__, languages, repositories
 from repomaid.cache import SizeCache, repository_signature
 from repomaid.cleanup import CleanupResult, run_cleanup
 from repomaid.config import Config, normalize_folder
@@ -53,7 +53,7 @@ from repomaid.resources import app_icon
 
 
 class _SizeSignals(QObject):
-    size_ready = Signal(int, str, int, int, int, int, int)
+    size_ready = Signal(int, str, int, int, int, int, int, str)
 
 
 class _SizeWorker(QRunnable):
@@ -63,7 +63,7 @@ class _SizeWorker(QRunnable):
         generation: int,
         path: Path,
         *,
-        cached_sizes: tuple[int, int] | None = None,
+        cached_sizes: tuple[int, int, str] | None = None,
     ) -> None:
         super().__init__()
         self.setAutoDelete(True)
@@ -76,8 +76,9 @@ class _SizeWorker(QRunnable):
         if self._cached_sizes is None:
             size = repositories.directory_size(self._path)
             deps_size = repositories.dependencies_size(self._path)
+            language = languages.detect_main_language(self._path)
         else:
-            size, deps_size = self._cached_sizes
+            size, deps_size, language = self._cached_sizes
         status = get_repository_status(self._path)
         self._signals.size_ready.emit(
             self._generation,
@@ -87,6 +88,7 @@ class _SizeWorker(QRunnable):
             int(status.uncommitted),
             int(status.unpushed),
             int(self._cached_sizes is not None),
+            language,
         )
 
 
@@ -259,6 +261,9 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(
             RepositoryTreeModel.UnpushedColumn, QHeaderView.ResizeMode.ResizeToContents
         )
+        header.setSectionResizeMode(
+            RepositoryTreeModel.LanguageColumn, QHeaderView.ResizeMode.ResizeToContents
+        )
         self._tree_view.setAlternatingRowColors(True)
         self._tree_view.setSelectionBehavior(QTreeView.SelectionBehavior.SelectRows)
         self._tree_view.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
@@ -344,6 +349,13 @@ class MainWindow(QMainWindow):
             )
         )
 
+        sort_language_action = QAction("Sort by Language", self)
+        sort_language_action.triggered.connect(
+            lambda _checked=False: self._tree_view.sortByColumn(
+                RepositoryTreeModel.LanguageColumn, Qt.SortOrder.AscendingOrder
+            )
+        )
+
         about_action = QAction(f"About {APP_NAME}", self)
         about_action.triggered.connect(self._show_about)
 
@@ -361,6 +373,7 @@ class MainWindow(QMainWindow):
         view_menu.addAction(sort_deps_action)
         view_menu.addAction(sort_uncommitted_action)
         view_menu.addAction(sort_unpushed_action)
+        view_menu.addAction(sort_language_action)
 
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction(about_action)
@@ -417,14 +430,21 @@ class MainWindow(QMainWindow):
                 cached = self._size_cache.get(repository.path)
                 if cached is not None:
                     self._model.update_repository_size(
-                        repository.path, cached.size, cached.deps_size
+                        repository.path,
+                        cached.size,
+                        cached.deps_size,
+                        language=cached.language,
                     )
                     self._thread_pool.start(
                         _SizeWorker(
                             self._size_signals,
                             generation,
                             repository.path,
-                            cached_sizes=(cached.size, cached.deps_size),
+                            cached_sizes=(
+                                cached.size,
+                                cached.deps_size,
+                                cached.language,
+                            ),
                         )
                     )
                 else:
@@ -442,7 +462,7 @@ class MainWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Choose a folder to scan for Git repositories.")
 
-    @Slot(int, str, int, int, int, int, int)
+    @Slot(int, str, int, int, int, int, int, str)
     def _on_size_ready(
         self,
         generation: int,
@@ -452,14 +472,22 @@ class MainWindow(QMainWindow):
         uncommitted: int,
         unpushed: int,
         from_cache: int,
+        language: str,
     ) -> None:
         if generation != self._size_generation:
             return
-        self._model.update_repository_size(path, size, deps_size, bool(uncommitted), bool(unpushed))
+        self._model.update_repository_size(
+            path,
+            size,
+            deps_size,
+            bool(uncommitted),
+            bool(unpushed),
+            language,
+        )
         if not from_cache:
             signature = repository_signature(Path(path))
             if signature:
-                self._size_cache.put(path, size, deps_size, signature)
+                self._size_cache.put(path, size, deps_size, signature, language)
         self._pending_size_jobs = max(0, self._pending_size_jobs - 1)
         if self._pending_size_jobs == 0:
             self._size_cache.save()

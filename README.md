@@ -5,8 +5,9 @@ Your digital maid that keeps local Git repos spotless by sweeping away stale pro
 Repo Maid is a Python 3 + Qt 6 (PySide6) desktop application for Linux. It scans
 folders for local Git repositories and presents them in a native tree view so you can
 review and manage stale projects. Each repository shows its total size, dependency
-size (for folders such as `node_modules` and `vendor`), last modified date, and whether
-it has uncommitted changes or unpushed local commits. Sizes are
+size (for folders such as `node_modules` and `vendor`), last modified date, whether
+it has uncommitted changes or unpushed local commits, and its main programming language
+detected by file extension. Sizes are
 calculated asynchronously in background threads, and the tree can be sorted by name,
 size, dependencies, or last modified date. Scanned folders are remembered between sessions and can be
 removed from the tree at any time.
@@ -25,10 +26,10 @@ then click **Auto Clean**:
   cleanup.
 - Repositories with uncommitted changes or local commits not pushed to a remote are
   shown in the **Uncommitted** and **Unpushed** columns and are never auto-cleaned.
-- Repository size and dependency size results are cached in a separate
+- Repository size, dependency size, and main language results are cached in a separate
   `<config>.sizes.json` file next to the config. Cached values are reused on startup when
   the repository folder and top-level entry timestamps are unchanged, avoiding expensive
-  size recalculation; changed repositories are recalculated in background threads.
+  recalculation; changed repositories are recalculated in background threads.
 
 ## Linux desktop integration
 
@@ -113,6 +114,7 @@ repomaid/
   config.py                            Persistent folders and cleanup settings
   cleanup.py                           Dependency and repository cleanup logic
   git.py                               Uncommitted/unpushed Git status detection
+  languages.py                         Programming language detection by extension
   repositories.py                      Git repository discovery and sizing
   resources.py                         Icon lookup with source fallback
 tests/                                 Pytest suite

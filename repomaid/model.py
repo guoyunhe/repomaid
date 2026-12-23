@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +18,17 @@ from repomaid.repositories import Repository, RepositoryNode, format_size
 from repomaid.theme import error_color, warning_color
 
 
+def _dominant_language(children: list[_TreeNode]) -> str:
+    languages = [child.language for child in children if child.language]
+    if not languages:
+        return ""
+    counts = Counter(languages)
+    return min(
+        counts,
+        key=lambda language: (-counts[language], language.casefold(), language),
+    )
+
+
 def format_modified_at(modified_at: datetime | None) -> str:
     if modified_at is None:
         return ""
@@ -27,6 +39,7 @@ class _TreeNode:
     __slots__ = (
         "children",
         "deps_size",
+        "language",
         "modified_at",
         "name",
         "parent",
@@ -49,6 +62,7 @@ class _TreeNode:
         deps_size: int = 0,
         uncommitted: bool = False,
         unpushed: bool = False,
+        language: str = "",
     ) -> None:
         self.path = path
         self.name = name
@@ -61,6 +75,7 @@ class _TreeNode:
         self.deps_size = deps_size
         self.uncommitted = uncommitted
         self.unpushed = unpushed
+        self.language = language
 
     @property
     def is_folder(self) -> bool:
@@ -79,6 +94,7 @@ def _build_node(node: RepositoryNode, parent: _TreeNode | None = None) -> _TreeN
             node.deps_size,
             node.uncommitted,
             node.unpushed,
+            node.language,
         )
 
     tree_node = _TreeNode(node.path, node.name, None, parent)
@@ -93,6 +109,7 @@ def _build_node(node: RepositoryNode, parent: _TreeNode | None = None) -> _TreeN
     tree_node.modified_at = max(modified_dates) if modified_dates else None
     tree_node.uncommitted = any(child.uncommitted for child in tree_node.children)
     tree_node.unpushed = any(child.unpushed for child in tree_node.children)
+    tree_node.language = _dominant_language(tree_node.children)
     return tree_node
 
 
@@ -103,6 +120,7 @@ class RepositoryTreeModel(QAbstractItemModel):
     ModifiedColumn = 3
     UncommittedColumn = 4
     UnpushedColumn = 5
+    LanguageColumn = 6
     Columns = (
         NameColumn,
         SizeColumn,
@@ -110,6 +128,7 @@ class RepositoryTreeModel(QAbstractItemModel):
         ModifiedColumn,
         UncommittedColumn,
         UnpushedColumn,
+        LanguageColumn,
     )
 
     RepositoryRole = Qt.ItemDataRole.UserRole + 1
@@ -121,6 +140,7 @@ class RepositoryTreeModel(QAbstractItemModel):
     CleanupStatusRole = Qt.ItemDataRole.UserRole + 7
     UncommittedRole = Qt.ItemDataRole.UserRole + 8
     UnpushedRole = Qt.ItemDataRole.UserRole + 9
+    LanguageRole = Qt.ItemDataRole.UserRole + 10
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -231,6 +251,8 @@ class RepositoryTreeModel(QAbstractItemModel):
                 return "Yes" if node.uncommitted else ""
             if index.column() == self.UnpushedColumn:
                 return "Yes" if node.unpushed else ""
+            if index.column() == self.LanguageColumn:
+                return node.language
             return node.name
         if role == Qt.ItemDataRole.ToolTipRole:
             if index.column() == self.SizeColumn:
@@ -241,6 +263,8 @@ class RepositoryTreeModel(QAbstractItemModel):
                 return "Has uncommitted changes" if node.uncommitted else ""
             if index.column() == self.UnpushedColumn:
                 return "Has local commits not pushed to remote" if node.unpushed else ""
+            if index.column() == self.LanguageColumn:
+                return node.language
             if index.column() == self.ModifiedColumn:
                 if node.modified_at is None:
                     return ""
@@ -277,6 +301,8 @@ class RepositoryTreeModel(QAbstractItemModel):
             return node.uncommitted
         if role == self.UnpushedRole:
             return node.unpushed
+        if role == self.LanguageRole:
+            return node.language
         return None
 
     def headerData(
@@ -300,6 +326,8 @@ class RepositoryTreeModel(QAbstractItemModel):
                 return "Uncommitted"
             if section == self.UnpushedColumn:
                 return "Unpushed"
+            if section == self.LanguageColumn:
+                return "Language"
         if role == Qt.ItemDataRole.TextAlignmentRole and section in (
             self.SizeColumn,
             self.DepsColumn,
@@ -336,6 +364,7 @@ class RepositoryTreeModel(QAbstractItemModel):
         deps_size: int | None = None,
         uncommitted: bool | None = None,
         unpushed: bool | None = None,
+        language: str | None = None,
     ) -> bool:
         repository_path = Path(path)
         node = self._repository_nodes.get(repository_path)
@@ -350,11 +379,13 @@ class RepositoryTreeModel(QAbstractItemModel):
         new_deps_size = node.deps_size if deps_size is None else deps_size
         new_uncommitted = node.uncommitted if uncommitted is None else uncommitted
         new_unpushed = node.unpushed if unpushed is None else unpushed
+        new_language = node.language if language is None else language
         if (
             node.repository.size == size
             and node.repository.deps_size == new_deps_size
             and node.repository.uncommitted == new_uncommitted
             and node.repository.unpushed == new_unpushed
+            and node.repository.language == new_language
         ):
             return True
 
@@ -362,12 +393,14 @@ class RepositoryTreeModel(QAbstractItemModel):
         node.deps_size = new_deps_size
         node.uncommitted = new_uncommitted
         node.unpushed = new_unpushed
+        node.language = new_language
         node.repository = replace(
             node.repository,
             size=size,
             deps_size=new_deps_size,
             uncommitted=new_uncommitted,
             unpushed=new_unpushed,
+            language=new_language,
         )
         affected = [node]
         parent = node.parent
@@ -376,6 +409,7 @@ class RepositoryTreeModel(QAbstractItemModel):
             parent.deps_size = sum(child.deps_size for child in parent.children)
             parent.uncommitted = any(child.uncommitted for child in parent.children)
             parent.unpushed = any(child.unpushed for child in parent.children)
+            parent.language = _dominant_language(parent.children)
             affected.append(parent)
             parent = parent.parent
 
@@ -384,6 +418,7 @@ class RepositoryTreeModel(QAbstractItemModel):
             self.DepsColumn,
             self.UncommittedColumn,
             self.UnpushedColumn,
+            self.LanguageColumn,
         )
         if resorted:
             self._resort()
@@ -480,6 +515,11 @@ class RepositoryTreeModel(QAbstractItemModel):
             elif column == self.UnpushedColumn:
                 nodes.sort(
                     key=lambda node: (node.unpushed, node.name.casefold()),
+                    reverse=reverse,
+                )
+            elif column == self.LanguageColumn:
+                nodes.sort(
+                    key=lambda node: (node.language.casefold(), node.name.casefold()),
                     reverse=reverse,
                 )
             else:

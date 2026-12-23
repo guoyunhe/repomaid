@@ -16,6 +16,7 @@ class Repository:
     deps_size: int = 0
     uncommitted: bool = False
     unpushed: bool = False
+    language: str = ""
 
     @property
     def name(self) -> str:
@@ -178,13 +179,17 @@ def _repository_at(directory: Path, *, include_size: bool = True) -> Repository 
         return None
     timestamp = datetime.fromtimestamp(modified_at).astimezone()
     if include_size:
+        from repomaid.languages import detect_main_language
+
         size = directory_size(directory)
         deps_size = dependencies_size(directory)
         status = get_repository_status(directory)
+        language = detect_main_language(directory)
     else:
         size = 0
         deps_size = 0
         status = GitStatus()
+        language = ""
     return Repository(
         directory,
         timestamp,
@@ -192,6 +197,7 @@ def _repository_at(directory: Path, *, include_size: bool = True) -> Repository 
         deps_size,
         status.uncommitted,
         status.unpushed,
+        language,
     )
 
 

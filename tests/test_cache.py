@@ -12,7 +12,7 @@ def test_size_cache_roundtrip_and_signature_validation(tmp_path: Path) -> None:
     assert default_cache_path(tmp_path / "config.json") == cache_path
 
     cache = SizeCache(cache_path)
-    cache.put(repository, 100, 20)
+    cache.put(repository, 100, 20, language="Python")
     assert cache.save()
 
     loaded = SizeCache(cache_path)
@@ -20,6 +20,7 @@ def test_size_cache_roundtrip_and_signature_validation(tmp_path: Path) -> None:
     assert entry is not None
     assert entry.size == 100
     assert entry.deps_size == 20
+    assert entry.language == "Python"
     assert entry.signature == repository_signature(repository)
 
     (repository / "data.bin").write_bytes(b"x" * 200)
