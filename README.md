@@ -30,10 +30,13 @@ then click **Auto Clean**:
   cleanup.
 - Repositories with uncommitted changes or local commits not pushed to a remote are
   shown in the **Uncommitted** and **Unpushed** columns and are never auto-cleaned.
-- Repository size, dependency size, and main language results are cached in a separate
-  `<config>.sizes.json` file next to the config. Cached values are reused on startup when
-  the repository folder and top-level entry timestamps are unchanged, avoiding expensive
-  recalculation; changed repositories are recalculated in background threads.
+- Repository size, dependency size, language, and the scanned folder/repository tree are
+  cached together in `~/.config/me.guoyunhe.repomaid/cache.json`. Cached sizes are reused
+  on startup when the repository folder and top-level entry timestamps are unchanged,
+  avoiding expensive recalculation; changed repositories are recalculated in background
+  threads.
+- The cached tree is loaded synchronously on startup so the tree appears immediately,
+  while a background refresh rescans folders and updates sizes, status and language data.
 
 ## Localization
 
@@ -120,7 +123,7 @@ data/                                  Desktop entry, AppStream metadata and ico
 repomaid/
   __main__.py                          `python -m repomaid` entry point
   app.py                               QApplication setup and CLI entry point
-  window.py                            Main window and folder management
+  window.py                            Main window, folder management and async loading
   model.py                             Qt tree model for folders and repositories
   config.py                            Persistent folders and cleanup settings
   cleanup.py                           Dependency and repository cleanup logic

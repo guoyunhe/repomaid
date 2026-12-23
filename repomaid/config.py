@@ -53,11 +53,7 @@ class Config:
 
     @property
     def cache_path(self) -> Path:
-        return self.path.with_name(f"{self.path.stem}.sizes.json")
-
-    @property
-    def size_cache_path(self) -> Path:
-        return self.cache_path
+        return self.path.parent / "cache.json"
 
     @property
     def dependency_cleanup_days(self) -> int:

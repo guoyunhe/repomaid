@@ -4,13 +4,16 @@ import json
 import logging
 import os
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+
+from repomaid.repositories import Repository, RepositoryFolder, RepositoryNode
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
-class CachedSize:
+class CacheEntry:
     size: int
     deps_size: int
     signature: str
@@ -51,29 +54,182 @@ def repository_signature(repository: Path) -> str:
 
 
 def default_cache_path(config_path: Path) -> Path:
-    config_path = Path(config_path)
-    return config_path.with_name(f"{config_path.stem}.sizes.json")
+    """Return the shared cache file path next to the config file."""
+    return Path(config_path).parent / "cache.json"
 
 
-class SizeCache:
+def _read_cache_file(path: Path) -> dict[str, object]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, TypeError) as error:
+        logger.warning("Failed to read cache %s: %s", path, error)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_cache_file(path: Path, data: dict[str, object]) -> bool:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = path.with_name(f"{path.name}.tmp")
+        temporary_path.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        temporary_path.replace(path)
+    except OSError as error:
+        logger.warning("Failed to write cache %s: %s", path, error)
+        return False
+    return True
+
+
+def _serialize_tree_node(node: RepositoryNode, entries: dict[str, CacheEntry]) -> dict[str, object]:
+    if isinstance(node, Repository):
+        entry = entries.get(str(node.path))
+        return {
+            "type": "repository",
+            "path": str(node.path),
+            "modified_at": node.modified_at.isoformat(),
+            "size": node.size,
+            "deps_size": node.deps_size,
+            "uncommitted": node.uncommitted,
+            "unpushed": node.unpushed,
+            "language": node.language,
+            "signature": entry.signature if entry is not None else "",
+        }
+    return {
+        "type": "folder",
+        "path": str(node.path),
+        "children": [_serialize_tree_node(child, entries) for child in node.children],
+    }
+
+
+def _deserialize_tree_node(raw: object) -> RepositoryNode | None:
+    if not isinstance(raw, dict):
+        return None
+    raw_path = raw.get("path")
+    if not isinstance(raw_path, str) or not raw_path:
+        return None
+    path = Path(raw_path)
+    node_type = raw.get("type")
+    if node_type == "repository":
+        raw_modified = raw.get("modified_at")
+        if isinstance(raw_modified, str):
+            try:
+                modified_at = datetime.fromisoformat(raw_modified)
+            except ValueError:
+                modified_at = datetime.now().astimezone()
+        else:
+            modified_at = datetime.now().astimezone()
+        if modified_at.tzinfo is None:
+            modified_at = modified_at.astimezone()
+        size = raw.get("size", 0)
+        deps_size = raw.get("deps_size", 0)
+        if (
+            isinstance(size, bool)
+            or isinstance(deps_size, bool)
+            or not isinstance(size, int)
+            or not isinstance(deps_size, int)
+            or size < 0
+            or deps_size < 0
+        ):
+            size = 0
+            deps_size = 0
+        uncommitted = raw.get("uncommitted", False)
+        unpushed = raw.get("unpushed", False)
+        language = raw.get("language", "")
+        return Repository(
+            path,
+            modified_at,
+            size,
+            deps_size,
+            uncommitted if isinstance(uncommitted, bool) else False,
+            unpushed if isinstance(unpushed, bool) else False,
+            language if isinstance(language, str) else "",
+        )
+    if node_type == "folder":
+        raw_children = raw.get("children", [])
+        children: list[RepositoryNode] = []
+        if isinstance(raw_children, list):
+            for raw_child in raw_children:
+                child = _deserialize_tree_node(raw_child)
+                if child is not None:
+                    children.append(child)
+        return RepositoryFolder(path, tuple(children))
+    return None
+
+
+def _entry_from_node(raw: object) -> tuple[str, CacheEntry] | None:
+    if not isinstance(raw, dict) or raw.get("type") != "repository":
+        return None
+    path = raw.get("path")
+    if not isinstance(path, str) or not path:
+        return None
+    size = raw.get("size", 0)
+    deps_size = raw.get("deps_size", 0)
+    signature = raw.get("signature", "")
+    language = raw.get("language", "")
+    if (
+        isinstance(size, bool)
+        or isinstance(deps_size, bool)
+        or not isinstance(size, int)
+        or not isinstance(deps_size, int)
+        or size < 0
+        or deps_size < 0
+    ):
+        size = 0
+        deps_size = 0
+    return path, CacheEntry(
+        size,
+        deps_size,
+        signature if isinstance(signature, str) else "",
+        language if isinstance(language, str) else "",
+    )
+
+
+def _collect_entries(raw_node: object, entries: dict[str, CacheEntry]) -> None:
+    if not isinstance(raw_node, dict):
+        return
+    if raw_node.get("type") == "repository":
+        pair = _entry_from_node(raw_node)
+        if pair is not None:
+            entries[pair[0]] = pair[1]
+        return
+    raw_children = raw_node.get("children", [])
+    if isinstance(raw_children, list):
+        for raw_child in raw_children:
+            _collect_entries(raw_child, entries)
+
+
+class Cache:
+    """Single cache for the scanned tree and repository size/language metadata."""
+
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
-        self._entries: dict[str, CachedSize] = {}
-        self._dirty = False
+        self._nodes: list[RepositoryNode] = []
+        self._entries: dict[str, CacheEntry] = {}
         self.load()
-
-    @property
-    def dirty(self) -> bool:
-        return self._dirty
 
     def __len__(self) -> int:
         return len(self._entries)
 
-    def get(self, repository: Path | str) -> CachedSize | None:
-        key = str(Path(repository).expanduser().resolve())
+    @property
+    def nodes(self) -> list[RepositoryNode]:
+        return list(self._nodes)
+
+    def lookup(self, repository: Path | str) -> CacheEntry | None:
+        """Return the cached metadata without validating its filesystem signature."""
+        key = str(Path(repository))
         entry = self._entries.get(key)
+        if entry is not None:
+            return entry
+        return self._entries.get(str(Path(repository).expanduser().resolve()))
+
+    def get(self, repository: Path | str) -> CacheEntry | None:
+        entry = self.lookup(repository)
         if entry is None:
             return None
+        key = str(Path(repository).expanduser().resolve())
         if not entry.signature or repository_signature(Path(key)) != entry.signature:
             return None
         return entry
@@ -89,89 +245,48 @@ class SizeCache:
         key = str(Path(repository).expanduser().resolve())
         if signature is None:
             signature = repository_signature(Path(key))
-        entry = CachedSize(
-            size=size,
-            deps_size=deps_size,
-            signature=signature,
-            language=language,
-        )
-        if self._entries.get(key) == entry:
-            return
-        self._entries[key] = entry
-        self._dirty = True
+        self._entries[key] = CacheEntry(size, deps_size, signature, language)
 
     def remove(self, repository: Path | str) -> None:
-        key = str(Path(repository).expanduser().resolve())
-        if self._entries.pop(key, None) is not None:
-            self._dirty = True
-
-    def prune(self, existing_repositories: set[Path | str]) -> None:
-        keys = {str(Path(path).expanduser().resolve()) for path in existing_repositories}
-        removed = [key for key in self._entries if key not in keys]
-        for key in removed:
-            del self._entries[key]
-        if removed:
-            self._dirty = True
+        self._entries.pop(str(Path(repository).expanduser().resolve()), None)
 
     def load(self) -> None:
+        self._nodes = []
         self._entries = {}
-        self._dirty = False
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
+        data = _read_cache_file(self.path)
+        raw_folders = data.get("folders")
+        if not isinstance(raw_folders, list):
             return
-        except (OSError, ValueError, TypeError) as error:
-            logger.warning("Failed to read size cache %s: %s", self.path, error)
-            return
+        for raw_folder in raw_folders:
+            node = _deserialize_tree_node(raw_folder)
+            if node is not None:
+                self._nodes.append(node)
+            _collect_entries(raw_folder, self._entries)
 
-        raw_repositories = data.get("repositories", {}) if isinstance(data, dict) else {}
-        if not isinstance(raw_repositories, dict):
-            return
-        for raw_path, raw_entry in raw_repositories.items():
-            if not isinstance(raw_path, str) or not isinstance(raw_entry, dict):
-                continue
-            size = raw_entry.get("size")
-            deps_size = raw_entry.get("deps_size")
-            signature = raw_entry.get("signature")
-            language = raw_entry.get("language", "")
-            if not isinstance(language, str):
-                language = ""
-            if (
-                isinstance(size, bool)
-                or isinstance(deps_size, bool)
-                or not isinstance(size, int)
-                or not isinstance(deps_size, int)
-                or size < 0
-                or deps_size < 0
-                or not isinstance(signature, str)
-            ):
-                continue
-            self._entries[raw_path] = CachedSize(size, deps_size, signature, language)
+    def save(self, nodes: list[RepositoryNode]) -> bool:
+        entries: dict[str, CacheEntry] = {}
 
-    def save(self) -> bool:
-        if not self._dirty and self.path.exists():
-            return True
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {
-                "version": 1,
-                "repositories": {
-                    path: {
-                        "size": entry.size,
-                        "deps_size": entry.deps_size,
-                        "signature": entry.signature,
-                        "language": entry.language,
-                    }
-                    for path, entry in self._entries.items()
-                },
-            }
-            temporary_path = self.path.with_name(f"{self.path.name}.tmp")
-            temporary_path.write_text(
-                json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-            )
-            temporary_path.replace(self.path)
-        except OSError as error:
-            logger.warning("Failed to write size cache %s: %s", self.path, error)
-            return False
-        self._dirty = False
-        return True
+        def collect(node: RepositoryNode) -> None:
+            if isinstance(node, Repository):
+                key = str(node.path)
+                existing = self._entries.get(key)
+                entries[key] = CacheEntry(
+                    node.size,
+                    node.deps_size,
+                    existing.signature if existing is not None else "",
+                    node.language,
+                )
+                return
+            for child in node.children:
+                collect(child)
+
+        for node in nodes:
+            collect(node)
+
+        self._entries = entries
+        self._nodes = list(nodes)
+        payload = {
+            "version": 1,
+            "folders": [_serialize_tree_node(node, entries) for node in self._nodes],
+        }
+        return _write_cache_file(self.path, payload)

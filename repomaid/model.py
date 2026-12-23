@@ -15,7 +15,12 @@ from repomaid.config import (
     DEFAULT_REPOSITORY_CLEANUP_DAYS,
 )
 from repomaid.i18n import _
-from repomaid.repositories import Repository, RepositoryNode, format_size
+from repomaid.repositories import (
+    Repository,
+    RepositoryFolder,
+    RepositoryNode,
+    format_size,
+)
 from repomaid.theme import error_color, warning_color
 
 
@@ -559,6 +564,17 @@ class RepositoryTreeModel(QAbstractItemModel):
         while node.parent is not None:
             node = node.parent
         return node.path
+
+    def to_nodes(self) -> list[RepositoryNode]:
+        def convert(node: _TreeNode) -> RepositoryNode:
+            if node.repository is not None:
+                return node.repository
+            return RepositoryFolder(
+                node.path,
+                tuple(convert(child) for child in node.children),
+            )
+
+        return [convert(root) for root in self._roots]
 
     def repositories(self) -> list[Repository]:
         result: list[Repository] = []

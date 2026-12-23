@@ -52,3 +52,9 @@ def test_config_persists_cleanup_days_and_validates_order(tmp_path: Path) -> Non
         config.set_cleanup_days(30, 21)
     with pytest.raises(ValueError):
         config.set_cleanup_days(-1, 30)
+
+
+def test_cache_file_lives_next_to_config(tmp_path: Path) -> None:
+    config = Config(tmp_path / "config.json")
+
+    assert config.cache_path == tmp_path / "cache.json"

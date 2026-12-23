@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox, QScrollArea
 
 from repomaid import APP_NAME, languages, repositories
+from repomaid import window as window_module
 from repomaid.cleanup import CleanupPlan, format_cleanup_plan
 from repomaid.cleanup_confirm_dialog import CleanupConfirmDialog
 from repomaid.config import Config
@@ -122,7 +123,7 @@ def test_scanned_folders_are_remembered_and_removable(qapp: QApplication, tmp_pa
 
     restored = MainWindow(config=Config(config_path))
     assert restored.remembered_folders == (root.resolve(),)
-    assert restored.repository_model.rowCount() == 1
+    assert wait_for(qapp, lambda: restored.repository_model.rowCount() == 1)
     assert restored.repository_model.index(0, 0).isValid()
 
     restored.remove_folder(root)
@@ -533,7 +534,7 @@ def test_repo_status_columns_and_cleanup_protection(qapp: QApplication, tmp_path
     window.close()
 
 
-def test_size_cache_seeds_cold_start_and_revalidates(
+def test_cache_seeds_cold_start_and_revalidates(
     qapp: QApplication, tmp_path: Path, monkeypatch
 ) -> None:
     root = tmp_path / "projects"
@@ -574,6 +575,7 @@ def test_size_cache_seeds_cold_start_and_revalidates(
 
     cold_window = MainWindow(config=Config(config_path))
     cold_model = cold_window.repository_model
+    assert wait_for(qapp, lambda: cold_model.rowCount() == 1)
     cold_root_index = cold_model.index(0, 0)
     cold_repo_index = cold_model.index(0, 0, cold_root_index)
     assert cold_model.data(cold_repo_index, cold_model.SizeRole) == 1536
@@ -590,13 +592,17 @@ def test_size_cache_seeds_cold_start_and_revalidates(
     (repository / "data.bin").write_bytes(b"x" * 2048)
     refreshed_window = MainWindow(config=Config(config_path))
     refreshed_model = refreshed_window.repository_model
-    refreshed_root_index = refreshed_model.index(0, 0)
-    refreshed_repo_index = refreshed_model.index(0, 0, refreshed_root_index)
-    assert wait_for(
-        qapp,
-        lambda: refreshed_model.data(refreshed_repo_index, refreshed_model.SizeRole) == 2560,
-    )
-    assert refreshed_model.data(refreshed_repo_index, refreshed_model.DepsSizeRole) == 512
+    assert wait_for(qapp, lambda: refreshed_model.rowCount() == 1)
+
+    def refreshed_size() -> int | None:
+        root_index = refreshed_model.index(0, 0)
+        repo_index = refreshed_model.index(0, 0, root_index)
+        return refreshed_model.data(repo_index, refreshed_model.SizeRole)
+
+    assert wait_for(qapp, lambda: refreshed_size() == 2560)
+    root_index = refreshed_model.index(0, 0)
+    repo_index = refreshed_model.index(0, 0, root_index)
+    assert refreshed_model.data(repo_index, refreshed_model.DepsSizeRole) == 512
     refreshed_window.close()
 
 
@@ -637,6 +643,7 @@ def test_language_column_is_detected_and_cached(
 
     cold_window = MainWindow(config=Config(config_path))
     cold_model = cold_window.repository_model
+    assert wait_for(qapp, lambda: cold_model.rowCount() == 1)
     cold_root_index = cold_model.index(0, 0)
     cold_repo_index = cold_model.index(0, 0, cold_root_index)
     assert cold_model.data(cold_repo_index, cold_model.LanguageRole) == "Python"
@@ -866,3 +873,78 @@ def test_remove_folder_only_available_on_top_level_folders(
     assert "Remove Folder" not in repo_actions
 
     window.close()
+
+
+def test_startup_scan_runs_off_main_thread_without_blocking(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    (root / "repo" / ".git").mkdir(parents=True)
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.add_folder(root)
+    assert config.save()
+
+    main_thread = threading.get_ident()
+    scan_threads: list[int] = []
+    original_scan = window_module.scan_folder_tree
+
+    def slow_scan(folder: Path, *, include_size: bool = False, max_depth: int = 2):
+        scan_threads.append(threading.get_ident())
+        time.sleep(0.15)
+        return original_scan(folder, include_size=include_size, max_depth=max_depth)
+
+    monkeypatch.setattr(window_module, "scan_folder_tree", slow_scan)
+
+    started = time.monotonic()
+    window = MainWindow(config=Config(config_path))
+    elapsed = time.monotonic() - started
+    assert elapsed < 0.1
+    assert window.repository_model.rowCount() == 0
+
+    assert wait_for(qapp, lambda: window.repository_model.rowCount() == 1)
+    assert scan_threads and all(thread_id != main_thread for thread_id in scan_threads)
+    window.close()
+
+
+def test_cached_tree_loads_synchronously_and_refreshes_in_background(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    repository_path = root / "repo"
+    (repository_path / ".git").mkdir(parents=True)
+    (repository_path / "data.bin").write_bytes(b"x" * 100)
+
+    config_path = tmp_path / "config.json"
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+    window.close()
+    assert Config(config_path).cache_path.exists()
+
+    scan_threads: list[int] = []
+    original_scan = window_module.scan_folder_tree
+
+    def slow_scan(folder: Path, *, include_size: bool = False, max_depth: int = 2):
+        scan_threads.append(threading.get_ident())
+        time.sleep(0.05)
+        return original_scan(folder, include_size=include_size, max_depth=max_depth)
+
+    monkeypatch.setattr(window_module, "scan_folder_tree", slow_scan)
+
+    started = time.monotonic()
+    restored = MainWindow(config=Config(config_path))
+    elapsed = time.monotonic() - started
+    assert elapsed < 0.1
+
+    model = restored.repository_model
+    assert model.rowCount() == 1
+
+    def repo_size() -> int | None:
+        root_index = model.index(0, 0)
+        repo_index = model.index(0, 0, root_index)
+        return model.data(repo_index, model.SizeRole)
+
+    assert wait_for(qapp, lambda: repo_size() == 100)
+    assert scan_threads
+    assert all(thread_id != threading.get_ident() for thread_id in scan_threads)
+    restored.close()
