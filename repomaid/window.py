@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 )
 
 from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__, repositories
+from repomaid.cache import SizeCache, repository_signature
 from repomaid.cleanup import CleanupResult, run_cleanup
 from repomaid.config import Config, normalize_folder
 from repomaid.git import get_repository_status
@@ -52,20 +53,31 @@ from repomaid.resources import app_icon
 
 
 class _SizeSignals(QObject):
-    size_ready = Signal(int, str, int, int, int, int)
+    size_ready = Signal(int, str, int, int, int, int, int)
 
 
 class _SizeWorker(QRunnable):
-    def __init__(self, signals: _SizeSignals, generation: int, path: Path) -> None:
+    def __init__(
+        self,
+        signals: _SizeSignals,
+        generation: int,
+        path: Path,
+        *,
+        cached_sizes: tuple[int, int] | None = None,
+    ) -> None:
         super().__init__()
         self.setAutoDelete(True)
         self._signals = signals
         self._generation = generation
         self._path = path
+        self._cached_sizes = cached_sizes
 
     def run(self) -> None:
-        size = repositories.directory_size(self._path)
-        deps_size = repositories.dependencies_size(self._path)
+        if self._cached_sizes is None:
+            size = repositories.directory_size(self._path)
+            deps_size = repositories.dependencies_size(self._path)
+        else:
+            size, deps_size = self._cached_sizes
         status = get_repository_status(self._path)
         self._signals.size_ready.emit(
             self._generation,
@@ -74,6 +86,7 @@ class _SizeWorker(QRunnable):
             deps_size,
             int(status.uncommitted),
             int(status.unpushed),
+            int(self._cached_sizes is not None),
         )
 
 
@@ -91,6 +104,8 @@ class MainWindow(QMainWindow):
             self._config.dependency_cleanup_days,
             self._config.repository_cleanup_days,
         )
+        self._size_cache = SizeCache(self._config.cache_path)
+        self._pending_size_jobs = 0
         self._size_signals = _SizeSignals()
         self._size_signals.size_ready.connect(self._on_size_ready)
         self._size_generation = 0
@@ -113,6 +128,10 @@ class MainWindow(QMainWindow):
     @property
     def remembered_folders(self) -> tuple[Path, ...]:
         return self._config.folders
+
+    @property
+    def size_cache(self) -> SizeCache:
+        return self._size_cache
 
     @property
     def dependency_cleanup_days(self) -> int:
@@ -392,11 +411,27 @@ class MainWindow(QMainWindow):
         self._scan_button.setText("Add Folder…" if has_folders else "Scan Folder…")
 
         if has_folders:
+            repositories_list = self._model.repositories()
+            self._pending_size_jobs = len(repositories_list)
+            for repository in repositories_list:
+                cached = self._size_cache.get(repository.path)
+                if cached is not None:
+                    self._model.update_repository_size(
+                        repository.path, cached.size, cached.deps_size
+                    )
+                    self._thread_pool.start(
+                        _SizeWorker(
+                            self._size_signals,
+                            generation,
+                            repository.path,
+                            cached_sizes=(cached.size, cached.deps_size),
+                        )
+                    )
+                else:
+                    self._thread_pool.start(
+                        _SizeWorker(self._size_signals, generation, repository.path)
+                    )
             self._tree_view.expandAll()
-            for repository in self._model.repositories():
-                self._thread_pool.start(
-                    _SizeWorker(self._size_signals, generation, repository.path)
-                )
             repository_count = count_repositories(nodes)
             folder_count = len(nodes)
             folder_noun = "folder" if folder_count == 1 else "folders"
@@ -407,7 +442,7 @@ class MainWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Choose a folder to scan for Git repositories.")
 
-    @Slot(int, str, int, int, int, int)
+    @Slot(int, str, int, int, int, int, int)
     def _on_size_ready(
         self,
         generation: int,
@@ -416,14 +451,23 @@ class MainWindow(QMainWindow):
         deps_size: int,
         uncommitted: int,
         unpushed: int,
+        from_cache: int,
     ) -> None:
         if generation != self._size_generation:
             return
         self._model.update_repository_size(path, size, deps_size, bool(uncommitted), bool(unpushed))
+        if not from_cache:
+            signature = repository_signature(Path(path))
+            if signature:
+                self._size_cache.put(path, size, deps_size, signature)
+        self._pending_size_jobs = max(0, self._pending_size_jobs - 1)
+        if self._pending_size_jobs == 0:
+            self._size_cache.save()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._size_generation += 1
         self._thread_pool.clear()
+        self._size_cache.save()
         super().closeEvent(event)
 
     def set_cleanup_days(self, dependency_days: int, repository_days: int) -> None:

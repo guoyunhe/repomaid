@@ -528,3 +528,70 @@ def test_repo_status_columns_and_cleanup_protection(qapp: QApplication, tmp_path
     assert unpushed.exists()
 
     window.close()
+
+
+def test_size_cache_seeds_cold_start_and_revalidates(
+    qapp: QApplication, tmp_path: Path, monkeypatch
+) -> None:
+    root = tmp_path / "projects"
+    repository = root / "repo"
+    (repository / ".git").mkdir(parents=True)
+    (repository / "data.bin").write_bytes(b"x" * 1024)
+    (repository / "node_modules").mkdir()
+    (repository / "node_modules" / "pkg.js").write_bytes(b"y" * 512)
+
+    config_path = tmp_path / "config.json"
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    repo_index = model.index(0, 0, root_index)
+    assert wait_for(qapp, lambda: model.data(repo_index, model.SizeRole) == 1536)
+    assert model.data(repo_index, model.DepsSizeRole) == 512
+    window.close()
+
+    config = Config(config_path)
+    assert config.cache_path.exists()
+    assert config.cache_path != config_path
+
+    original_directory_size = repositories.directory_size
+    original_dependencies_size = repositories.dependencies_size
+    calls: list[Path] = []
+
+    def tracked_directory_size(path: Path) -> int:
+        calls.append(path)
+        return original_directory_size(path)
+
+    def tracked_dependencies_size(path: Path) -> int:
+        calls.append(path)
+        return original_dependencies_size(path)
+
+    monkeypatch.setattr(repositories, "directory_size", tracked_directory_size)
+    monkeypatch.setattr(repositories, "dependencies_size", tracked_dependencies_size)
+
+    cold_window = MainWindow(config=Config(config_path))
+    cold_model = cold_window.repository_model
+    cold_root_index = cold_model.index(0, 0)
+    cold_repo_index = cold_model.index(0, 0, cold_root_index)
+    assert cold_model.data(cold_repo_index, cold_model.SizeRole) == 1536
+    assert cold_model.data(cold_repo_index, cold_model.DepsSizeRole) == 512
+
+    deadline = time.monotonic() + 0.2
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert calls == []
+    cold_window.close()
+    monkeypatch.undo()
+
+    (repository / "data.bin").write_bytes(b"x" * 2048)
+    refreshed_window = MainWindow(config=Config(config_path))
+    refreshed_model = refreshed_window.repository_model
+    refreshed_root_index = refreshed_model.index(0, 0)
+    refreshed_repo_index = refreshed_model.index(0, 0, refreshed_root_index)
+    assert wait_for(
+        qapp,
+        lambda: refreshed_model.data(refreshed_repo_index, refreshed_model.SizeRole) == 2560,
+    )
+    assert refreshed_model.data(refreshed_repo_index, refreshed_model.DepsSizeRole) == 512
+    refreshed_window.close()

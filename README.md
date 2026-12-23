@@ -25,6 +25,10 @@ then click **Auto Clean**:
   cleanup.
 - Repositories with uncommitted changes or local commits not pushed to a remote are
   shown in the **Uncommitted** and **Unpushed** columns and are never auto-cleaned.
+- Repository size and dependency size results are cached in a separate
+  `<config>.sizes.json` file next to the config. Cached values are reused on startup when
+  the repository folder and top-level entry timestamps are unchanged, avoiding expensive
+  size recalculation; changed repositories are recalculated in background threads.
 
 ## Linux desktop integration
 
