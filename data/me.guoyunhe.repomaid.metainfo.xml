@@ -17,6 +17,16 @@
     </p>
   </description>
   <launchable type="desktop-id">me.guoyunhe.repomaid.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Main window</caption>
+      <image>https://raw.githubusercontent.com/guoyunhe/repomaid/main/data/screenshots/main-window-light.jpg</image>
+    </screenshot>
+    <screenshot type="dark">
+      <caption>Main window in dark mode</caption>
+      <image>https://raw.githubusercontent.com/guoyunhe/repomaid/main/data/screenshots/main-window-dark.jpg</image>
+    </screenshot>
+  </screenshots>
   <provides>
     <binary>repo-maid</binary>
   </provides>
