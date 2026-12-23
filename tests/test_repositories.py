@@ -59,3 +59,22 @@ def test_scan_folder_tree_records_repository_size(tmp_path: Path) -> None:
 
     assert isinstance(tree, RepositoryFolder)
     assert tree.children[0].size == 1536
+
+
+def test_scan_folder_tree_records_dependency_size(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "src").mkdir()
+    (repo / "src" / "main.py").write_bytes(b"x" * 100)
+    (repo / "node_modules" / "pkg").mkdir(parents=True)
+    (repo / "node_modules" / "pkg" / "index.js").write_bytes(b"x" * 1024)
+    (repo / "vendor" / "lib").mkdir(parents=True)
+    (repo / "vendor" / "lib" / "lib.bin").write_bytes(b"x" * 2048)
+    (repo / "empty").mkdir()
+
+    tree = scan_folder_tree(tmp_path)
+
+    assert isinstance(tree, RepositoryFolder)
+    repository = tree.children[0]
+    assert repository.deps_size == 3072
+    assert repository.size == 3172

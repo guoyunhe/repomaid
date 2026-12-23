@@ -214,18 +214,27 @@ def test_tree_model_shows_and_sorts_last_modified(qapp: QApplication, tmp_path: 
     root_index = model.index(0, 0)
     expected_old = datetime.fromtimestamp(old_timestamp).astimezone().strftime("%Y-%m-%d %H:%M")
     expected_new = datetime.fromtimestamp(new_timestamp).astimezone().strftime("%Y-%m-%d %H:%M")
-    assert model.data(model.index(0, 2), Qt.ItemDataRole.DisplayRole) == expected_new
+    assert (
+        model.data(model.index(0, model.ModifiedColumn), Qt.ItemDataRole.DisplayRole)
+        == expected_new
+    )
 
     rows = {
         model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole): row
         for row in range(model.rowCount(root_index))
     }
     assert (
-        model.data(model.index(rows["old"], 2, root_index), Qt.ItemDataRole.DisplayRole)
+        model.data(
+            model.index(rows["old"], model.ModifiedColumn, root_index),
+            Qt.ItemDataRole.DisplayRole,
+        )
         == expected_old
     )
     assert (
-        model.data(model.index(rows["new"], 2, root_index), Qt.ItemDataRole.DisplayRole)
+        model.data(
+            model.index(rows["new"], model.ModifiedColumn, root_index),
+            Qt.ItemDataRole.DisplayRole,
+        )
         == expected_new
     )
 
@@ -242,5 +251,64 @@ def test_tree_model_shows_and_sorts_last_modified(qapp: QApplication, tmp_path: 
         for row in range(model.rowCount(root_index))
     ]
     assert names == ["old", "new"]
+
+    window.close()
+
+
+def test_tree_model_shows_and_sorts_dependency_size(qapp: QApplication, tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    heavy = root / "heavy"
+    light = root / "light"
+    (heavy / ".git").mkdir(parents=True)
+    (heavy / "node_modules" / "pkg").mkdir(parents=True)
+    (heavy / "node_modules" / "pkg" / "index.js").write_bytes(b"x" * 2048)
+    (heavy / "vendor").mkdir()
+    (heavy / "vendor" / "lib.bin").write_bytes(b"x" * 512)
+    (light / ".git").mkdir(parents=True)
+    (light / "node_modules").mkdir()
+    (light / "node_modules" / "small.js").write_bytes(b"x" * 100)
+
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    window.scan_folder(root)
+
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    assert wait_for(
+        qapp,
+        lambda: (
+            {
+                model.data(model.index(row, 0, root_index), model.DepsSizeRole)
+                for row in range(model.rowCount(root_index))
+            }
+            == {100, 2560}
+        ),
+    )
+    assert model.data(model.index(0, model.DepsColumn), model.DepsSizeRole) == 2660
+
+    rows = {
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole): row
+        for row in range(model.rowCount(root_index))
+    }
+    assert (
+        model.data(
+            model.index(rows["heavy"], model.DepsColumn, root_index),
+            Qt.ItemDataRole.DisplayRole,
+        )
+        == "2.5 KB"
+    )
+
+    model.sort(model.DepsColumn, Qt.SortOrder.DescendingOrder)
+    names = [
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole)
+        for row in range(model.rowCount(root_index))
+    ]
+    assert names == ["heavy", "light"]
+
+    model.sort(model.DepsColumn, Qt.SortOrder.AscendingOrder)
+    names = [
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole)
+        for row in range(model.rowCount(root_index))
+    ]
+    assert names == ["light", "heavy"]
 
     window.close()

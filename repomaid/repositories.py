@@ -11,10 +11,28 @@ class Repository:
     path: Path
     modified_at: datetime
     size: int = 0
+    deps_size: int = 0
 
     @property
     def name(self) -> str:
         return self.path.name
+
+
+DEPENDENCY_FOLDER_NAMES = frozenset(
+    {
+        "node_modules",
+        "vendor",
+        "bower_components",
+        "jspm_packages",
+        "third_party",
+        "Pods",
+        "Carthage",
+        ".venv",
+        "venv",
+        ".tox",
+        ".nox",
+    }
+)
 
 
 def directory_size(directory: Path) -> int:
@@ -32,6 +50,26 @@ def directory_size(directory: Path) -> int:
                 total += directory_size(Path(entry.path))
             elif entry.is_file(follow_symlinks=False):
                 total += entry.stat(follow_symlinks=False).st_size
+        except OSError:
+            continue
+    return total
+
+
+def dependencies_size(repository: Path) -> int:
+    """Return the combined size of dependency folders directly under *repository*."""
+    total = 0
+    try:
+        with scandir(repository) as entries:
+            children = list(entries)
+    except OSError:
+        return 0
+
+    for entry in children:
+        if entry.name not in DEPENDENCY_FOLDER_NAMES:
+            continue
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                total += directory_size(Path(entry.path))
         except OSError:
             continue
     return total
@@ -123,7 +161,8 @@ def _repository_at(directory: Path, *, include_size: bool = True) -> Repository 
         return None
     timestamp = datetime.fromtimestamp(modified_at).astimezone()
     size = directory_size(directory) if include_size else 0
-    return Repository(directory, timestamp, size)
+    deps_size = dependencies_size(directory) if include_size else 0
+    return Repository(directory, timestamp, size, deps_size)
 
 
 def _scan_tree(

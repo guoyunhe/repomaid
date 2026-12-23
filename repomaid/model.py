@@ -19,6 +19,7 @@ def format_modified_at(modified_at: datetime | None) -> str:
 class _TreeNode:
     __slots__ = (
         "children",
+        "deps_size",
         "modified_at",
         "name",
         "parent",
@@ -36,6 +37,7 @@ class _TreeNode:
         parent: _TreeNode | None,
         size: int = 0,
         modified_at: datetime | None = None,
+        deps_size: int = 0,
     ) -> None:
         self.path = path
         self.name = name
@@ -45,6 +47,7 @@ class _TreeNode:
         self.row = 0
         self.size = size
         self.modified_at = modified_at
+        self.deps_size = deps_size
 
     @property
     def is_folder(self) -> bool:
@@ -60,6 +63,7 @@ def _build_node(node: RepositoryNode, parent: _TreeNode | None = None) -> _TreeN
             parent,
             node.size,
             node.modified_at,
+            node.deps_size,
         )
 
     tree_node = _TreeNode(node.path, node.name, None, parent)
@@ -67,6 +71,7 @@ def _build_node(node: RepositoryNode, parent: _TreeNode | None = None) -> _TreeN
     for row, child in enumerate(tree_node.children):
         child.row = row
     tree_node.size = sum(child.size for child in tree_node.children)
+    tree_node.deps_size = sum(child.deps_size for child in tree_node.children)
     modified_dates = [
         child.modified_at for child in tree_node.children if child.modified_at is not None
     ]
@@ -77,14 +82,16 @@ def _build_node(node: RepositoryNode, parent: _TreeNode | None = None) -> _TreeN
 class RepositoryTreeModel(QAbstractItemModel):
     NameColumn = 0
     SizeColumn = 1
-    ModifiedColumn = 2
-    Columns = (NameColumn, SizeColumn, ModifiedColumn)
+    DepsColumn = 2
+    ModifiedColumn = 3
+    Columns = (NameColumn, SizeColumn, DepsColumn, ModifiedColumn)
 
     RepositoryRole = Qt.ItemDataRole.UserRole + 1
     PathRole = Qt.ItemDataRole.UserRole + 2
     IsRepositoryRole = Qt.ItemDataRole.UserRole + 3
     SizeRole = Qt.ItemDataRole.UserRole + 4
     ModifiedRole = Qt.ItemDataRole.UserRole + 5
+    DepsSizeRole = Qt.ItemDataRole.UserRole + 6
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -146,16 +153,23 @@ class RepositoryTreeModel(QAbstractItemModel):
                 return format_size(node.size)
             if index.column() == self.ModifiedColumn:
                 return format_modified_at(node.modified_at)
+            if index.column() == self.DepsColumn:
+                return format_size(node.deps_size)
             return node.name
         if role == Qt.ItemDataRole.ToolTipRole:
             if index.column() == self.SizeColumn:
                 return f"{node.size:,} bytes"
+            if index.column() == self.DepsColumn:
+                return f"{node.deps_size:,} bytes"
             if index.column() == self.ModifiedColumn:
                 if node.modified_at is None:
                     return ""
                 return node.modified_at.isoformat(sep=" ", timespec="seconds")
             return str(node.path)
-        if role == Qt.ItemDataRole.TextAlignmentRole and index.column() == self.SizeColumn:
+        if role == Qt.ItemDataRole.TextAlignmentRole and index.column() in (
+            self.SizeColumn,
+            self.DepsColumn,
+        ):
             return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         if role == self.RepositoryRole:
             return node.repository
@@ -167,6 +181,8 @@ class RepositoryTreeModel(QAbstractItemModel):
             return node.size
         if role == self.ModifiedRole:
             return node.modified_at
+        if role == self.DepsSizeRole:
+            return node.deps_size
         return None
 
     def headerData(
@@ -184,7 +200,12 @@ class RepositoryTreeModel(QAbstractItemModel):
                 return "Size"
             if section == self.ModifiedColumn:
                 return "Last Modified"
-        if role == Qt.ItemDataRole.TextAlignmentRole and section == self.SizeColumn:
+            if section == self.DepsColumn:
+                return "Deps"
+        if role == Qt.ItemDataRole.TextAlignmentRole and section in (
+            self.SizeColumn,
+            self.DepsColumn,
+        ):
             return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         return None
 
@@ -210,7 +231,9 @@ class RepositoryTreeModel(QAbstractItemModel):
         self._apply_sort()
         self.endResetModel()
 
-    def update_repository_size(self, path: Path | str, size: int) -> bool:
+    def update_repository_size(
+        self, path: Path | str, size: int, deps_size: int | None = None
+    ) -> bool:
         repository_path = Path(path)
         node = self._repository_nodes.get(repository_path)
         if node is None:
@@ -221,19 +244,26 @@ class RepositoryTreeModel(QAbstractItemModel):
             node = self._repository_nodes.get(repository_path)
         if node is None or node.repository is None:
             return False
-        if node.repository.size == size and node.size == size:
+        new_deps_size = node.deps_size if deps_size is None else deps_size
+        if node.repository.size == size and node.repository.deps_size == new_deps_size:
             return True
 
         node.size = size
-        node.repository = replace(node.repository, size=size)
+        node.deps_size = new_deps_size
+        node.repository = replace(
+            node.repository,
+            size=size,
+            deps_size=new_deps_size,
+        )
         affected = [node]
         parent = node.parent
         while parent is not None:
             parent.size = sum(child.size for child in parent.children)
+            parent.deps_size = sum(child.deps_size for child in parent.children)
             affected.append(parent)
             parent = parent.parent
 
-        resorted = self._sort_column == self.SizeColumn
+        resorted = self._sort_column in (self.SizeColumn, self.DepsColumn)
         if resorted:
             self._resort()
 
@@ -244,7 +274,7 @@ class RepositoryTreeModel(QAbstractItemModel):
             parent_index = self.parent(index)
             self.dataChanged.emit(
                 index,
-                self.index(index.row(), self.SizeColumn, parent_index),
+                self.index(index.row(), self.Columns[-1], parent_index),
             )
         return True
 
@@ -293,6 +323,11 @@ class RepositoryTreeModel(QAbstractItemModel):
             if column == self.SizeColumn:
                 nodes.sort(
                     key=lambda node: (node.size, node.name.casefold()),
+                    reverse=reverse,
+                )
+            elif column == self.DepsColumn:
+                nodes.sort(
+                    key=lambda node: (node.deps_size, node.name.casefold()),
                     reverse=reverse,
                 )
             elif column == self.ModifiedColumn:

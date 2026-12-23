@@ -48,7 +48,7 @@ from repomaid.resources import app_icon
 
 
 class _SizeSignals(QObject):
-    size_ready = Signal(int, str, int)
+    size_ready = Signal(int, str, int, int)
 
 
 class _SizeWorker(QRunnable):
@@ -61,7 +61,8 @@ class _SizeWorker(QRunnable):
 
     def run(self) -> None:
         size = repositories.directory_size(self._path)
-        self._signals.size_ready.emit(self._generation, str(self._path), size)
+        deps_size = repositories.dependencies_size(self._path)
+        self._signals.size_ready.emit(self._generation, str(self._path), size, deps_size)
 
 
 class MainWindow(QMainWindow):
@@ -173,6 +174,9 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(
             RepositoryTreeModel.ModifiedColumn, QHeaderView.ResizeMode.ResizeToContents
         )
+        header.setSectionResizeMode(
+            RepositoryTreeModel.DepsColumn, QHeaderView.ResizeMode.ResizeToContents
+        )
         self._tree_view.setAlternatingRowColors(True)
         self._tree_view.setSelectionBehavior(QTreeView.SelectionBehavior.SelectRows)
         self._tree_view.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
@@ -236,6 +240,13 @@ class MainWindow(QMainWindow):
             )
         )
 
+        sort_deps_action = QAction("Sort by Dependencies", self)
+        sort_deps_action.triggered.connect(
+            lambda _checked=False: self._tree_view.sortByColumn(
+                RepositoryTreeModel.DepsColumn, Qt.SortOrder.DescendingOrder
+            )
+        )
+
         about_action = QAction(f"About {APP_NAME}", self)
         about_action.triggered.connect(self._show_about)
 
@@ -250,6 +261,7 @@ class MainWindow(QMainWindow):
         view_menu.addAction(sort_name_action)
         view_menu.addAction(sort_size_action)
         view_menu.addAction(sort_modified_action)
+        view_menu.addAction(sort_deps_action)
 
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction(about_action)
@@ -314,11 +326,11 @@ class MainWindow(QMainWindow):
         else:
             self.statusBar().showMessage("Choose a folder to scan for Git repositories.")
 
-    @Slot(int, str, int)
-    def _on_size_ready(self, generation: int, path: str, size: int) -> None:
+    @Slot(int, str, int, int)
+    def _on_size_ready(self, generation: int, path: str, size: int, deps_size: int) -> None:
         if generation != self._size_generation:
             return
-        self._model.update_repository_size(path, size)
+        self._model.update_repository_size(path, size, deps_size)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._size_generation += 1
