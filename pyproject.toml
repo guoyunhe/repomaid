@@ -45,6 +45,7 @@ dev = [
 [tool.hatch.build.targets.sdist]
 include = [
   "/CHANGELOG.md",
+  "/CONTRIBUTING.md",
   "/data",
   "/repomaid",
   "/tests",
