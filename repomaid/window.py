@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QStackedWidget,
     QStyle,
     QTreeView,
@@ -41,6 +42,7 @@ from PySide6.QtWidgets import (
 )
 
 from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__, repositories
+from repomaid.cleanup import CleanupResult, run_cleanup
 from repomaid.config import Config, normalize_folder
 from repomaid.model import RepositoryTreeModel
 from repomaid.repositories import RepositoryNode, count_repositories, scan_folder_tree
@@ -75,6 +77,10 @@ class MainWindow(QMainWindow):
         super().__init__(parent)
         self._config = config if config is not None else Config()
         self._model = RepositoryTreeModel(self)
+        self._model.set_cleanup_days(
+            self._config.dependency_cleanup_days,
+            self._config.repository_cleanup_days,
+        )
         self._size_signals = _SizeSignals()
         self._size_signals.size_ready.connect(self._on_size_ready)
         self._size_generation = 0
@@ -97,6 +103,14 @@ class MainWindow(QMainWindow):
     @property
     def remembered_folders(self) -> tuple[Path, ...]:
         return self._config.folders
+
+    @property
+    def dependency_cleanup_days(self) -> int:
+        return self._dependency_days_spin.value()
+
+    @property
+    def repository_cleanup_days(self) -> int:
+        return self._repository_days_spin.value()
 
     def _build_ui(self) -> None:
         header_icon = QLabel(self)
@@ -126,11 +140,44 @@ class MainWindow(QMainWindow):
         self._scan_button.clicked.connect(self.choose_folder)
 
         header_layout = QHBoxLayout()
-        header_layout.setContentsMargins(32, 24, 32, 16)
+        header_layout.setContentsMargins(32, 24, 32, 8)
         header_layout.setSpacing(16)
         header_layout.addWidget(header_icon)
         header_layout.addLayout(text_layout, 1)
         header_layout.addWidget(self._scan_button, 0, Qt.AlignmentFlag.AlignTop)
+
+        dependency_label = QLabel("Dependency cleanup:", self)
+        self._dependency_days_spin = QSpinBox(self)
+        self._dependency_days_spin.setRange(0, 36500)
+        self._dependency_days_spin.setSuffix(" days")
+        self._dependency_days_spin.setAccessibleName("Dependency cleanup time in days")
+        self._dependency_days_spin.setValue(self._config.dependency_cleanup_days)
+
+        repository_label = QLabel("Repository cleanup:", self)
+        self._repository_days_spin = QSpinBox(self)
+        self._repository_days_spin.setRange(self._config.dependency_cleanup_days + 1, 36500)
+        self._repository_days_spin.setSuffix(" days")
+        self._repository_days_spin.setAccessibleName("Repository cleanup time in days")
+        self._repository_days_spin.setValue(self._config.repository_cleanup_days)
+
+        self._dependency_days_spin.valueChanged.connect(self._on_dependency_days_changed)
+        self._repository_days_spin.valueChanged.connect(self._on_repository_days_changed)
+
+        self._auto_clean_button = QPushButton("Auto Clean", self)
+        self._auto_clean_button.setAutoDefault(False)
+        self._auto_clean_button.setAccessibleName("Clean stale dependencies and repositories")
+        self._auto_clean_button.clicked.connect(self.run_auto_cleanup)
+
+        settings_layout = QHBoxLayout()
+        settings_layout.setContentsMargins(32, 0, 32, 12)
+        settings_layout.setSpacing(8)
+        settings_layout.addWidget(dependency_label)
+        settings_layout.addWidget(self._dependency_days_spin)
+        settings_layout.addSpacing(16)
+        settings_layout.addWidget(repository_label)
+        settings_layout.addWidget(self._repository_days_spin)
+        settings_layout.addStretch(1)
+        settings_layout.addWidget(self._auto_clean_button)
 
         divider = QFrame(self)
         divider.setFrameShape(QFrame.Shape.HLine)
@@ -196,6 +243,7 @@ class MainWindow(QMainWindow):
         central_layout.setContentsMargins(0, 0, 0, 0)
         central_layout.setSpacing(0)
         central_layout.addLayout(header_layout)
+        central_layout.addLayout(settings_layout)
         central_layout.addWidget(divider)
         central_layout.addWidget(self._content, 1)
         self.setCentralWidget(central)
@@ -308,6 +356,7 @@ class MainWindow(QMainWindow):
         has_folders = bool(nodes)
         self._content.setCurrentWidget(self._tree_view if has_folders else self._empty_page)
         self._remove_action.setEnabled(has_folders)
+        self._auto_clean_button.setEnabled(has_folders)
         self._scan_button.setText("Add Folder…" if has_folders else "Scan Folder…")
 
         if has_folders:
@@ -336,6 +385,72 @@ class MainWindow(QMainWindow):
         self._size_generation += 1
         self._thread_pool.clear()
         super().closeEvent(event)
+
+    def set_cleanup_days(self, dependency_days: int, repository_days: int) -> None:
+        self._config.set_cleanup_days(dependency_days, repository_days)
+        self._model.set_cleanup_days(dependency_days, repository_days)
+        self._config.save()
+        self._dependency_days_spin.blockSignals(True)
+        self._repository_days_spin.blockSignals(True)
+        try:
+            self._dependency_days_spin.setValue(dependency_days)
+            self._repository_days_spin.setMinimum(dependency_days + 1)
+            self._repository_days_spin.setValue(repository_days)
+        finally:
+            self._dependency_days_spin.blockSignals(False)
+            self._repository_days_spin.blockSignals(False)
+
+    def _on_dependency_days_changed(self, value: int) -> None:
+        minimum = value + 1
+        self._repository_days_spin.setMinimum(minimum)
+        if self._repository_days_spin.value() < minimum:
+            self._repository_days_spin.setValue(minimum)
+        self._persist_cleanup_settings()
+
+    def _on_repository_days_changed(self, value: int) -> None:
+        minimum = self._dependency_days_spin.value() + 1
+        if value < minimum:
+            self._repository_days_spin.setValue(minimum)
+            return
+        self._persist_cleanup_settings()
+
+    def _persist_cleanup_settings(self) -> None:
+        dependency_days = self._dependency_days_spin.value()
+        repository_days = self._repository_days_spin.value()
+        try:
+            self._config.set_cleanup_days(dependency_days, repository_days)
+        except ValueError:
+            return
+        self._model.set_cleanup_days(dependency_days, repository_days)
+        self._config.save()
+
+    def run_auto_cleanup(self) -> CleanupResult:
+        result = run_cleanup(
+            self._model.repositories(),
+            dependency_days=self._dependency_days_spin.value(),
+            repository_days=self._repository_days_spin.value(),
+        )
+        if result.changed:
+            self._refresh_folders()
+
+        parts: list[str] = []
+        if result.cleaned_dependencies:
+            count = len(result.cleaned_dependencies)
+            noun = "repository" if count == 1 else "repositories"
+            parts.append(f"cleaned dependencies in {count} {noun}")
+        if result.cleaned_repositories:
+            count = len(result.cleaned_repositories)
+            noun = "repository" if count == 1 else "repositories"
+            parts.append(f"removed {count} {noun}")
+        if result.errors:
+            parts.append(f"{len(result.errors)} failed")
+        self.statusBar().showMessage(
+            "Auto clean: " + ", ".join(parts) if parts else "Nothing to clean"
+        )
+        return result
+
+    def auto_clean(self) -> CleanupResult:
+        return self.run_auto_cleanup()
 
     def _show_context_menu(self, position: QPoint) -> None:
         index = self._tree_view.indexAt(position)

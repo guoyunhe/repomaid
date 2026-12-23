@@ -55,23 +55,32 @@ def directory_size(directory: Path) -> int:
     return total
 
 
-def dependencies_size(repository: Path) -> int:
-    """Return the combined size of dependency folders directly under *repository*."""
-    total = 0
+def dependency_directories(repository: Path) -> list[Path]:
+    """Return dependency folders directly under *repository*."""
+    directories: list[Path] = []
     try:
         with scandir(repository) as entries:
             children = list(entries)
     except OSError:
-        return 0
+        return directories
 
     for entry in children:
         if entry.name not in DEPENDENCY_FOLDER_NAMES:
             continue
         try:
             if entry.is_dir(follow_symlinks=False):
-                total += directory_size(Path(entry.path))
+                directories.append(Path(entry.path))
         except OSError:
             continue
+    directories.sort(key=lambda directory: directory.name.casefold())
+    return directories
+
+
+def dependencies_size(repository: Path) -> int:
+    """Return the combined size of dependency folders directly under *repository*."""
+    total = 0
+    for directory in dependency_directories(repository):
+        total += directory_size(directory)
     return total
 
 

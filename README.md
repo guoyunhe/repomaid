@@ -10,6 +10,19 @@ calculated asynchronously in background threads, and the tree can be sorted by n
 size, dependencies, or last modified date. Scanned folders are remembered between sessions and can be
 removed from the tree at any time.
 
+## Automatic cleanup
+
+Set a dependency cleanup threshold and a longer repository cleanup threshold in days,
+then click **Auto Clean**:
+
+- Repositories older than the dependency threshold have their dependency folders
+  (`node_modules`, `vendor`, `.venv`, etc.) removed.
+- Repositories older than the repository threshold are removed entirely.
+- The age is measured from each repository's last modified time.
+- Last modified timestamps are colored using Linux theme-aware warning and error colors:
+  warning when dependencies are due for cleanup, error when the repository is due for
+  cleanup.
+
 ## Linux desktop integration
 
 Everything is registered under the application ID `me.guoyunhe.repomaid`:
@@ -90,8 +103,9 @@ repomaid/
   app.py                               QApplication setup and CLI entry point
   window.py                            Main window and folder management
   model.py                             Qt tree model for folders and repositories
-  config.py                            Persistent list of scanned folders
-  repositories.py                      Git repository discovery
+  config.py                            Persistent folders and cleanup settings
+  cleanup.py                           Dependency and repository cleanup logic
+  repositories.py                      Git repository discovery and sizing
   resources.py                         Icon lookup with source fallback
 tests/                                 Pytest suite
 ```

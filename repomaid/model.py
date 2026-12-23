@@ -6,8 +6,15 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QAbstractItemModel, QAbstractListModel, QModelIndex, QObject, Qt
+from PySide6.QtGui import QColor
 
+from repomaid.cleanup import CleanupStatus, classify_modified_at
+from repomaid.config import (
+    DEFAULT_DEPENDENCY_CLEANUP_DAYS,
+    DEFAULT_REPOSITORY_CLEANUP_DAYS,
+)
 from repomaid.repositories import Repository, RepositoryNode, format_size
+from repomaid.theme import error_color, warning_color
 
 
 def format_modified_at(modified_at: datetime | None) -> str:
@@ -92,6 +99,7 @@ class RepositoryTreeModel(QAbstractItemModel):
     SizeRole = Qt.ItemDataRole.UserRole + 4
     ModifiedRole = Qt.ItemDataRole.UserRole + 5
     DepsSizeRole = Qt.ItemDataRole.UserRole + 6
+    CleanupStatusRole = Qt.ItemDataRole.UserRole + 7
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -99,6 +107,10 @@ class RepositoryTreeModel(QAbstractItemModel):
         self._repository_nodes: dict[Path, _TreeNode] = {}
         self._sort_column = self.NameColumn
         self._sort_order = Qt.SortOrder.AscendingOrder
+        self._dependency_cleanup_days = DEFAULT_DEPENDENCY_CLEANUP_DAYS
+        self._repository_cleanup_days = DEFAULT_REPOSITORY_CLEANUP_DAYS
+        self._warning_color: QColor = warning_color()
+        self._error_color: QColor = error_color()
 
     @property
     def sort_column(self) -> int:
@@ -107,6 +119,45 @@ class RepositoryTreeModel(QAbstractItemModel):
     @property
     def sort_order(self) -> Qt.SortOrder:
         return self._sort_order
+
+    @property
+    def dependency_cleanup_days(self) -> int:
+        return self._dependency_cleanup_days
+
+    @property
+    def repository_cleanup_days(self) -> int:
+        return self._repository_cleanup_days
+
+    @property
+    def warning_color(self) -> QColor:
+        return self._warning_color
+
+    @property
+    def error_color(self) -> QColor:
+        return self._error_color
+
+    def set_cleanup_days(self, dependency_days: int, repository_days: int) -> None:
+        if dependency_days < 0:
+            raise ValueError("Dependency cleanup days cannot be negative")
+        if repository_days <= dependency_days:
+            raise ValueError("Repository cleanup days must be longer than dependency cleanup days")
+        if (
+            dependency_days == self._dependency_cleanup_days
+            and repository_days == self._repository_cleanup_days
+        ):
+            return
+        self._dependency_cleanup_days = dependency_days
+        self._repository_cleanup_days = repository_days
+        self._emit_modified_column_changed()
+
+    def cleanup_status(self, modified_at: datetime | None) -> CleanupStatus | None:
+        if modified_at is None:
+            return None
+        return classify_modified_at(
+            modified_at,
+            dependency_days=self._dependency_cleanup_days,
+            repository_days=self._repository_cleanup_days,
+        )
 
     def columnCount(self, parent: QModelIndex | None = None) -> int:
         return len(self.Columns)
@@ -171,6 +222,13 @@ class RepositoryTreeModel(QAbstractItemModel):
             self.DepsColumn,
         ):
             return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        if role == Qt.ItemDataRole.ForegroundRole and index.column() == self.ModifiedColumn:
+            status = self.cleanup_status(node.modified_at)
+            if status is CleanupStatus.ERROR:
+                return self._error_color
+            if status is CleanupStatus.WARNING:
+                return self._warning_color
+            return None
         if role == self.RepositoryRole:
             return node.repository
         if role == self.PathRole:
@@ -183,6 +241,9 @@ class RepositoryTreeModel(QAbstractItemModel):
             return node.modified_at
         if role == self.DepsSizeRole:
             return node.deps_size
+        if role == self.CleanupStatusRole:
+            status = self.cleanup_status(node.modified_at)
+            return status.value if status is not None else None
         return None
 
     def headerData(
@@ -277,6 +338,19 @@ class RepositoryTreeModel(QAbstractItemModel):
                 self.index(index.row(), self.Columns[-1], parent_index),
             )
         return True
+
+    def _emit_modified_column_changed(self) -> None:
+        def visit(node: _TreeNode) -> None:
+            index = self._index_for_node(node)
+            if index.isValid():
+                parent_index = self.parent(index)
+                column_index = self.index(node.row, self.ModifiedColumn, parent_index)
+                self.dataChanged.emit(column_index, column_index)
+            for child in node.children:
+                visit(child)
+
+        for root in self._roots:
+            visit(root)
 
     def _index_for_node(self, node: _TreeNode) -> QModelIndex:
         if node.parent is None:

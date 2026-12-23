@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from pathlib import Path
+
+from repomaid.repositories import Repository, dependency_directories
+
+SECONDS_PER_DAY = 24 * 60 * 60
+
+
+class CleanupStatus(StrEnum):
+    NONE = "none"
+    WARNING = "warning"
+    ERROR = "error"
+
+
+def classify_modified_at(
+    modified_at: datetime,
+    *,
+    dependency_days: int,
+    repository_days: int,
+    now: datetime | None = None,
+) -> CleanupStatus:
+    _validate_days(dependency_days, repository_days)
+    current_time = now if now is not None else datetime.now().astimezone()
+    age_seconds = current_time.timestamp() - modified_at.timestamp()
+    if age_seconds >= repository_days * SECONDS_PER_DAY:
+        return CleanupStatus.ERROR
+    if age_seconds >= dependency_days * SECONDS_PER_DAY:
+        return CleanupStatus.WARNING
+    return CleanupStatus.NONE
+
+
+@dataclass(frozen=True)
+class CleanupPlan:
+    clean_dependencies: tuple[Repository, ...] = ()
+    clean_repositories: tuple[Repository, ...] = ()
+
+
+@dataclass(frozen=True)
+class CleanupResult:
+    cleaned_dependencies: tuple[Repository, ...] = ()
+    cleaned_repositories: tuple[Repository, ...] = ()
+    errors: tuple[str, ...] = ()
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.cleaned_dependencies or self.cleaned_repositories)
+
+
+def _validate_days(dependency_days: int, repository_days: int) -> None:
+    if dependency_days < 0:
+        raise ValueError("Dependency cleanup days cannot be negative")
+    if repository_days <= dependency_days:
+        raise ValueError("Repository cleanup days must be longer than dependency cleanup days")
+
+
+def plan_cleanup(
+    repositories: list[Repository] | tuple[Repository, ...],
+    *,
+    dependency_days: int,
+    repository_days: int,
+    now: datetime | None = None,
+) -> CleanupPlan:
+    _validate_days(dependency_days, repository_days)
+    current_time = now if now is not None else datetime.now().astimezone()
+    current_timestamp = current_time.timestamp()
+    dependency_seconds = dependency_days * SECONDS_PER_DAY
+    repository_seconds = repository_days * SECONDS_PER_DAY
+
+    clean_dependencies: list[Repository] = []
+    clean_repositories: list[Repository] = []
+    for repository in repositories:
+        age_seconds = current_timestamp - repository.modified_at.timestamp()
+        if age_seconds >= repository_seconds:
+            clean_repositories.append(repository)
+        elif age_seconds >= dependency_seconds:
+            clean_dependencies.append(repository)
+    return CleanupPlan(tuple(clean_dependencies), tuple(clean_repositories))
+
+
+def clean_dependencies(repository: Repository) -> tuple[Path, ...]:
+    removed: list[Path] = []
+    for directory in dependency_directories(repository.path):
+        shutil.rmtree(directory)
+        removed.append(directory)
+    return tuple(removed)
+
+
+def clean_repository(repository: Repository) -> None:
+    shutil.rmtree(repository.path)
+
+
+def run_cleanup(
+    repositories: list[Repository] | tuple[Repository, ...],
+    *,
+    dependency_days: int,
+    repository_days: int,
+    now: datetime | None = None,
+) -> CleanupResult:
+    plan = plan_cleanup(
+        repositories,
+        dependency_days=dependency_days,
+        repository_days=repository_days,
+        now=now,
+    )
+    cleaned_dependencies: list[Repository] = []
+    cleaned_repositories: list[Repository] = []
+    errors: list[str] = []
+
+    for repository in plan.clean_repositories:
+        try:
+            clean_repository(repository)
+        except OSError as error:
+            errors.append(f"{repository.path}: {error}")
+        else:
+            cleaned_repositories.append(repository)
+
+    for repository in plan.clean_dependencies:
+        try:
+            removed = clean_dependencies(repository)
+        except OSError as error:
+            errors.append(f"{repository.path}: {error}")
+        else:
+            if removed:
+                cleaned_dependencies.append(repository)
+
+    return CleanupResult(
+        tuple(cleaned_dependencies),
+        tuple(cleaned_repositories),
+        tuple(errors),
+    )

@@ -1,10 +1,11 @@
 import os
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
 from repomaid import APP_NAME, repositories
@@ -310,5 +311,111 @@ def test_tree_model_shows_and_sorts_dependency_size(qapp: QApplication, tmp_path
         for row in range(model.rowCount(root_index))
     ]
     assert names == ["light", "heavy"]
+
+    window.close()
+
+
+def test_window_cleanup_settings_and_auto_clean(qapp: QApplication, tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    now = datetime.now().astimezone()
+
+    old_deps = root / "old-deps"
+    (old_deps / ".git").mkdir(parents=True)
+    (old_deps / "src").mkdir()
+    (old_deps / "src" / "main.py").write_text("print('hello')\n", encoding="utf-8")
+    (old_deps / "node_modules" / "pkg").mkdir(parents=True)
+    (old_deps / "node_modules" / "pkg" / "index.js").write_text("module\n", encoding="utf-8")
+
+    old_repo = root / "old-repo"
+    (old_repo / ".git").mkdir(parents=True)
+    (old_repo / "file.txt").write_text("old\n", encoding="utf-8")
+
+    fresh = root / "fresh"
+    (fresh / ".git").mkdir(parents=True)
+    (fresh / "node_modules").mkdir()
+    (fresh / "node_modules" / "index.js").write_text("module\n", encoding="utf-8")
+
+    for path, age_days in ((old_deps, 10), (old_repo, 40), (fresh, 1)):
+        timestamp = (now - timedelta(days=age_days)).timestamp()
+        os.utime(path / ".git", (timestamp, timestamp))
+
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.set_cleanup_days(5, 30)
+    assert config.save()
+
+    window = MainWindow(config=Config(config_path))
+    assert window.dependency_cleanup_days == 5
+    assert window.repository_cleanup_days == 30
+
+    window._dependency_days_spin.setValue(60)
+    assert window.repository_cleanup_days == 61
+    assert Config(config_path).dependency_cleanup_days == 60
+    assert Config(config_path).repository_cleanup_days == 61
+    window.set_cleanup_days(5, 30)
+
+    window.scan_folder(root)
+    result = window.run_auto_cleanup()
+
+    assert [repository.name for repository in result.cleaned_dependencies] == ["old-deps"]
+    assert [repository.name for repository in result.cleaned_repositories] == ["old-repo"]
+    assert not (old_deps / "node_modules").exists()
+    assert (old_deps / "src" / "main.py").exists()
+    assert not old_repo.exists()
+    assert (fresh / "node_modules" / "index.js").exists()
+
+    window.close()
+
+
+def test_last_modified_color_reflects_cleanup_status(qapp: QApplication, tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    now = datetime.now().astimezone()
+    old_deps = root / "old-deps"
+    old_repo = root / "old-repo"
+    fresh = root / "fresh"
+    for path in (old_deps, old_repo, fresh):
+        (path / ".git").mkdir(parents=True)
+    for path, age_days in ((old_deps, 10), (old_repo, 40), (fresh, 1)):
+        timestamp = (now - timedelta(days=age_days)).timestamp()
+        os.utime(path / ".git", (timestamp, timestamp))
+
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    config.set_cleanup_days(5, 30)
+    config.save()
+
+    window = MainWindow(config=Config(config_path))
+    window.scan_folder(root)
+
+    model = window.repository_model
+    root_index = model.index(0, 0)
+    rows = {
+        model.data(model.index(row, 0, root_index), Qt.ItemDataRole.DisplayRole): row
+        for row in range(model.rowCount(root_index))
+    }
+
+    def modified_index(name: str):
+        return model.index(rows[name], model.ModifiedColumn, root_index)
+
+    assert model.data(modified_index("old-deps"), model.CleanupStatusRole) == "warning"
+    assert model.data(modified_index("old-deps"), Qt.ItemDataRole.ForegroundRole) == (
+        model.warning_color
+    )
+    assert model.data(modified_index("old-repo"), model.CleanupStatusRole) == "error"
+    assert model.data(modified_index("old-repo"), Qt.ItemDataRole.ForegroundRole) == (
+        model.error_color
+    )
+    assert model.data(modified_index("fresh"), model.CleanupStatusRole) == "none"
+    assert model.data(modified_index("fresh"), Qt.ItemDataRole.ForegroundRole) is None
+    assert model.warning_color != model.error_color
+    assert isinstance(model.warning_color, QColor)
+
+    window.set_cleanup_days(20, 50)
+    assert model.data(modified_index("old-deps"), model.CleanupStatusRole) == "none"
+    assert model.data(modified_index("old-deps"), Qt.ItemDataRole.ForegroundRole) is None
+    assert model.data(modified_index("old-repo"), model.CleanupStatusRole) == "warning"
+    assert model.data(modified_index("old-repo"), Qt.ItemDataRole.ForegroundRole) == (
+        model.warning_color
+    )
 
     window.close()

@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from repomaid.config import Config
 
 
@@ -30,3 +32,23 @@ def test_config_ignores_invalid_file(tmp_path: Path) -> None:
     config_path.write_text("{not json", encoding="utf-8")
 
     assert Config(config_path).folders == ()
+
+
+def test_config_persists_cleanup_days_and_validates_order(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.json"
+    config = Config(config_path)
+    assert config.dependency_cleanup_days < config.repository_cleanup_days
+
+    config.set_cleanup_days(7, 30)
+    assert config.save()
+
+    loaded = Config(config_path)
+    assert loaded.dependency_cleanup_days == 7
+    assert loaded.repository_cleanup_days == 30
+
+    with pytest.raises(ValueError):
+        config.set_cleanup_days(30, 30)
+    with pytest.raises(ValueError):
+        config.set_cleanup_days(30, 21)
+    with pytest.raises(ValueError):
+        config.set_cleanup_days(-1, 30)
