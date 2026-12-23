@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon
-from PySide6.QtWidgets import QApplication, QMessageBox, QScrollArea
+from PySide6.QtWidgets import QApplication, QHeaderView, QMessageBox, QScrollArea
 
 from repomaid import APP_NAME, languages, repositories
 from repomaid import window as window_module
@@ -948,3 +948,18 @@ def test_cached_tree_loads_synchronously_and_refreshes_in_background(
     assert scan_threads
     assert all(thread_id != threading.get_ident() for thread_id in scan_threads)
     restored.close()
+
+
+def test_tree_columns_avoid_resize_to_contents(qapp: QApplication, tmp_path: Path) -> None:
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    header = window._tree_view.header()
+
+    assert (
+        header.sectionResizeMode(RepositoryTreeModel.NameColumn) == QHeaderView.ResizeMode.Stretch
+    )
+    for column in RepositoryTreeModel.Columns:
+        if column == RepositoryTreeModel.NameColumn:
+            continue
+        assert header.sectionResizeMode(column) != QHeaderView.ResizeMode.ResizeToContents
+
+    window.close()

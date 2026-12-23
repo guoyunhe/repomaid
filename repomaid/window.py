@@ -331,24 +331,23 @@ class MainWindow(QMainWindow):
         self._tree_view.sortByColumn(RepositoryTreeModel.NameColumn, Qt.SortOrder.AscendingOrder)
         header = self._tree_view.header()
         header.setSectionResizeMode(RepositoryTreeModel.NameColumn, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(
-            RepositoryTreeModel.SizeColumn, QHeaderView.ResizeMode.ResizeToContents
-        )
-        header.setSectionResizeMode(
-            RepositoryTreeModel.ModifiedColumn, QHeaderView.ResizeMode.ResizeToContents
-        )
-        header.setSectionResizeMode(
-            RepositoryTreeModel.DepsColumn, QHeaderView.ResizeMode.ResizeToContents
-        )
-        header.setSectionResizeMode(
-            RepositoryTreeModel.UncommittedColumn, QHeaderView.ResizeMode.ResizeToContents
-        )
-        header.setSectionResizeMode(
-            RepositoryTreeModel.UnpushedColumn, QHeaderView.ResizeMode.ResizeToContents
-        )
-        header.setSectionResizeMode(
-            RepositoryTreeModel.LanguageColumn, QHeaderView.ResizeMode.ResizeToContents
-        )
+        header.setStretchLastSection(False)
+        metrics = header.fontMetrics()
+        minimum_widths = {
+            RepositoryTreeModel.SizeColumn: 80,
+            RepositoryTreeModel.DepsColumn: 80,
+            RepositoryTreeModel.ModifiedColumn: 140,
+            RepositoryTreeModel.UncommittedColumn: 100,
+            RepositoryTreeModel.UnpushedColumn: 100,
+            RepositoryTreeModel.LanguageColumn: 100,
+        }
+        for column, minimum_width in minimum_widths.items():
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
+            title = self._model.headerData(
+                column, Qt.Orientation.Horizontal, Qt.ItemDataRole.DisplayRole
+            )
+            title_width = metrics.horizontalAdvance(str(title)) + 24 if title else 0
+            header.resizeSection(column, max(minimum_width, title_width))
         self._tree_view.setAlternatingRowColors(True)
         self._tree_view.setSelectionBehavior(QTreeView.SelectionBehavior.SelectRows)
         self._tree_view.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
