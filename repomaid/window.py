@@ -2,33 +2,41 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QModelIndex, QStandardPaths, Qt, QUrl
+from PySide6.QtCore import QModelIndex, QPoint, QStandardPaths, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QFont, QKeySequence, QPalette
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QListView,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPushButton,
     QStackedWidget,
     QStyle,
+    QTreeView,
     QVBoxLayout,
     QWidget,
 )
 
 from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__
-from repomaid.model import RepositoryListModel
-from repomaid.repositories import find_repositories
+from repomaid.config import Config, normalize_folder
+from repomaid.model import RepositoryTreeModel
+from repomaid.repositories import RepositoryNode, count_repositories, scan_folder_tree
 from repomaid.resources import app_icon
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        config: Config | None = None,
+    ) -> None:
         super().__init__(parent)
-        self._model = RepositoryListModel(self)
+        self._config = config if config is not None else Config()
+        self._model = RepositoryTreeModel(self)
 
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(app_icon())
@@ -37,11 +45,15 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self._build_actions()
-        self.statusBar().showMessage("Choose a folder to scan for Git repositories.")
+        self._refresh_folders()
 
     @property
-    def repository_model(self) -> RepositoryListModel:
+    def repository_model(self) -> RepositoryTreeModel:
         return self._model
+
+    @property
+    def remembered_folders(self) -> tuple[Path, ...]:
+        return self._config.folders
 
     def _build_ui(self) -> None:
         header_icon = QLabel(self)
@@ -67,7 +79,7 @@ class MainWindow(QMainWindow):
         self._scan_button = QPushButton("Scan Folder…", self)
         self._scan_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
         self._scan_button.setAutoDefault(False)
-        self._scan_button.setAccessibleName("Scan folder for Git repositories")
+        self._scan_button.setAccessibleName("Add folder to scan for Git repositories")
         self._scan_button.clicked.connect(self.choose_folder)
 
         header_layout = QHBoxLayout()
@@ -106,18 +118,21 @@ class MainWindow(QMainWindow):
         empty_page.setLayout(empty_layout)
         self._empty_page = empty_page
 
-        self._list_view = QListView(self)
-        self._list_view.setModel(self._model)
-        self._list_view.setAlternatingRowColors(True)
-        self._list_view.setSelectionBehavior(QListView.SelectionBehavior.SelectRows)
-        self._list_view.setEditTriggers(QListView.EditTrigger.NoEditTriggers)
-        self._list_view.setUniformItemSizes(True)
-        self._list_view.setAccessibleName("Git repositories")
-        self._list_view.activated.connect(self._open_repository)
+        self._tree_view = QTreeView(self)
+        self._tree_view.setModel(self._model)
+        self._tree_view.setHeaderHidden(True)
+        self._tree_view.setAlternatingRowColors(True)
+        self._tree_view.setSelectionBehavior(QTreeView.SelectionBehavior.SelectRows)
+        self._tree_view.setEditTriggers(QTreeView.EditTrigger.NoEditTriggers)
+        self._tree_view.setUniformRowHeights(True)
+        self._tree_view.setAccessibleName("Folders and Git repositories")
+        self._tree_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._tree_view.customContextMenuRequested.connect(self._show_context_menu)
+        self._tree_view.activated.connect(self._open_repository)
 
         self._content = QStackedWidget(self)
         self._content.addWidget(empty_page)
-        self._content.addWidget(self._list_view)
+        self._content.addWidget(self._tree_view)
         self._content.setCurrentWidget(empty_page)
 
         central = QWidget(self)
@@ -134,6 +149,16 @@ class MainWindow(QMainWindow):
         scan_action.setShortcut(QKeySequence.StandardKey.Open)
         scan_action.triggered.connect(self.choose_folder)
 
+        rescan_action = QAction("Rescan Folders", self)
+        rescan_action.setShortcut(QKeySequence.StandardKey.Refresh)
+        rescan_action.triggered.connect(self.rescan_folders)
+
+        remove_action = QAction("Remove Selected Folder", self)
+        remove_action.setShortcut(QKeySequence(Qt.Key.Key_Delete))
+        remove_action.triggered.connect(self._remove_selected)
+        self._remove_action = remove_action
+        self._tree_view.addAction(remove_action)
+
         quit_action = QAction("Quit", self)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         quit_action.triggered.connect(self.close)
@@ -143,6 +168,8 @@ class MainWindow(QMainWindow):
 
         file_menu = self.menuBar().addMenu("&File")
         file_menu.addAction(scan_action)
+        file_menu.addAction(rescan_action)
+        file_menu.addAction(remove_action)
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
 
@@ -156,24 +183,85 @@ class MainWindow(QMainWindow):
             self.scan_folder(Path(folder))
 
     def scan_folder(self, folder: Path) -> None:
+        folder = normalize_folder(folder)
         try:
-            repositories = find_repositories(folder)
+            scan_folder_tree(folder)
         except OSError as error:
             QMessageBox.warning(self, "Scan failed", str(error))
             return
 
-        self._model.set_repositories(repositories)
-        self._content.setCurrentWidget(self._list_view if repositories else self._empty_page)
-        self._scan_button.setText("Rescan Folder…" if repositories else "Scan Folder…")
+        self._config.add_folder(folder)
+        self._config.save()
+        self._refresh_folders()
 
-        count = len(repositories)
-        noun = "repository" if count == 1 else "repositories"
-        self.statusBar().showMessage(f"Found {count} {noun} in {folder}")
+    def rescan_folders(self) -> None:
+        self._refresh_folders()
+
+    def remove_folder(self, folder: Path) -> None:
+        if self._config.remove_folder(folder):
+            self._config.save()
+            self._refresh_folders()
+
+    def _scan_remembered_folders(self) -> list[RepositoryNode]:
+        nodes: list[RepositoryNode] = []
+        for folder in self._config.folders:
+            try:
+                nodes.append(scan_folder_tree(folder))
+            except OSError:
+                continue
+        return nodes
+
+    def _refresh_folders(self) -> None:
+        nodes = self._scan_remembered_folders()
+        self._model.set_folders(nodes)
+        has_folders = bool(nodes)
+        self._content.setCurrentWidget(self._tree_view if has_folders else self._empty_page)
+        self._remove_action.setEnabled(has_folders)
+        self._scan_button.setText("Add Folder…" if has_folders else "Scan Folder…")
+
+        if has_folders:
+            self._tree_view.expandAll()
+            repository_count = count_repositories(nodes)
+            folder_count = len(nodes)
+            folder_noun = "folder" if folder_count == 1 else "folders"
+            repo_noun = "repository" if repository_count == 1 else "repositories"
+            self.statusBar().showMessage(
+                f"Found {repository_count} {repo_noun} in {folder_count} {folder_noun}"
+            )
+        else:
+            self.statusBar().showMessage("Choose a folder to scan for Git repositories.")
+
+    def _show_context_menu(self, position: QPoint) -> None:
+        index = self._tree_view.indexAt(position)
+        if not index.isValid():
+            return
+
+        menu = QMenu(self)
+        if self._model.repository_at(index) is not None:
+            open_action = menu.addAction("Open Repository")
+            open_action.triggered.connect(lambda: self._open_repository(index))
+
+        root_path = self._model.root_path_at(index)
+        if root_path is not None:
+            remove_action = menu.addAction("Remove Folder")
+            remove_action.triggered.connect(lambda: self.remove_folder(root_path))
+        menu.exec(self._tree_view.viewport().mapToGlobal(position))
+
+    def _remove_selected(self) -> None:
+        index = self._tree_view.currentIndex()
+        if not index.isValid():
+            return
+        root_path = self._model.root_path_at(index)
+        if root_path is not None:
+            self.remove_folder(root_path)
 
     def _open_repository(self, index: QModelIndex) -> None:
         if not index.isValid():
             return
-        repository = self._model.repository_at(index.row())
+        repository = self._model.repository_at(index)
+        if repository is None:
+            self._tree_view.setExpanded(index, not self._tree_view.isExpanded(index))
+            return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(repository.path)))
 
     def _show_about(self) -> None:

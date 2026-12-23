@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from repomaid.repositories import find_repositories
+from repomaid.repositories import RepositoryFolder, find_repositories, scan_folder_tree
 
 
 def test_find_repositories_discovers_repositories(tmp_path: Path) -> None:
@@ -32,3 +32,18 @@ def test_find_repositories_rejects_non_directory(tmp_path: Path) -> None:
 
     with pytest.raises(NotADirectoryError):
         find_repositories(file_path)
+
+
+def test_scan_folder_tree_groups_repositories_by_folder(tmp_path: Path) -> None:
+    (tmp_path / "alpha" / ".git").mkdir(parents=True)
+    (tmp_path / "group" / "beta" / ".git").mkdir(parents=True)
+    (tmp_path / "empty").mkdir()
+
+    tree = scan_folder_tree(tmp_path)
+
+    assert isinstance(tree, RepositoryFolder)
+    names = [node.name for node in tree.children]
+    assert names == ["alpha", "group"]
+    group = tree.children[1]
+    assert isinstance(group, RepositoryFolder)
+    assert [node.name for node in group.children] == ["beta"]
