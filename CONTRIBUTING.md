@@ -74,6 +74,19 @@ This produces a source distribution and a wheel in `dist/`. The wheel installs t
 compiled `.mo` translation catalogs together with the `repo-maid` executable, desktop
 entry, AppStream metadata and icon.
 
+To build a standalone AppImage:
+
+```bash
+make appimage
+```
+
+The build script installs missing dependencies with `zypper` on openSUSE and writes
+`dist/me.guoyunhe.repomaid-<version>-<arch>.AppImage`. Use `USE_CONTAINER=always` to build inside
+a podman container (the image defaults to
+`registry.opensuse.org/opensuse/tumbleweed` and can be changed with
+`CONTAINER_IMAGE`), or `USE_CONTAINER=never` to disable the container fallback. Set
+`SKIP_SMOKE_TEST=1` to skip the headless version check of the finished AppImage.
+
 For a per-user menu entry from a source checkout:
 
 ```bash
@@ -89,7 +102,9 @@ Make sure the `repo-maid` executable is available in `PATH` (for example
 
 ```text
 CONTRIBUTING.md                        Contribution and development guide
-Makefile                               Update .po catalogs and compile .mo files
+Makefile                               Update .po catalogs, compile .mo files, build AppImage
+scripts/
+  build-appimage.sh                    Build a standalone AppImage with PyInstaller and appimagetool
 data/                                  Desktop entry, AppStream metadata, icon and screenshots
 po/                                    Chinese gettext catalogs (.po sources and compiled .mo files)
 repomaid/
