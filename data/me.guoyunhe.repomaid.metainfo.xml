@@ -76,6 +76,13 @@
   </developer>
   <url type="homepage">https://github.com/guoyunhe/repomaid</url>
   <url type="bugtracker">https://github.com/guoyunhe/repomaid/issues</url>
+  <url type="faq">https://github.com/guoyunhe/repomaid/issues</url>
+  <url type="contact">https://github.com/guoyunhe</url>
+  <url type="vcs-browser">https://github.com/guoyunhe/repomaid</url>
+  <url type="contribute">https://github.com/guoyunhe/repomaid/blob/main/CONTRIBUTING.md</url>
+  <url type="help">https://github.com/guoyunhe/repomaid#readme</url>
+  <url type="translate">https://github.com/guoyunhe/repomaid/tree/main/po</url>
+  <url type="donation">https://ko-fi.com/guoyunhe</url>
   <categories>
     <category>Development</category>
     <category>RevisionControl</category>
