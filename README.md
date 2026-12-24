@@ -1,3 +1,9 @@
+<div align="center">
+
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
+
+</div>
+
 # Repo Maid
 
 Repo Maid is a Python 3 + Qt 6 desktop application for GNU/Linux that keeps local
