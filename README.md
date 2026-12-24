@@ -27,18 +27,35 @@ Git repositories spotless by sweeping away stale projects.
 
 ![Repo Maid main window in dark mode](data/screenshots/main-window-dark.jpg)
 
-## Localization
+## Installation
 
-Repo Maid uses gettext and detects the system locale (`LANGUAGE`, `LC_ALL`,
-`LC_MESSAGES`, `LANG`). Simplified Chinese (`zh_CN`) and Traditional Chinese (`zh_TW`)
-translations are included. Set `REPOMAID_LANG=zh_CN` or `REPOMAID_LANG=zh_TW` to override
-the detected language.
+### openSUSE Tumbleweed
 
-## Requirements
+```bash
+sudo zypper addrepo https://download.opensuse.org/repositories/X11:Utilities/openSUSE_Tumbleweed/X11:Utilities.repo
+sudo zypper refresh
+sudo zypper install repomaid
+```
 
-- Linux with a desktop environment (X11 or Wayland)
-- Python 3.11 or newer
-- PySide6 6.8 or newer (installed automatically)
+### openSUSE Leap 16.1
+
+```bash
+sudo zypper addrepo https://download.opensuse.org/repositories/X11:Utilities/16.1/X11:Utilities.repo
+sudo zypper refresh
+sudo zypper install repomaid
+```
+
+### openSUSE Leap 16.0
+
+```bash
+sudo zypper addrepo https://download.opensuse.org/repositories/X11:Utilities/16.0/X11:Utilities.repo
+sudo zypper refresh
+sudo zypper install repomaid
+```
+
+### Other distros
+
+Download AppImage from the [releases page](https://github.com/guoyunhe/repomaid/releases).
 
 ## Contributing
 

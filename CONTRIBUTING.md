@@ -20,6 +20,12 @@ system-wide installs work out of the box.
 Screenshots referenced by the AppStream metadata are published from the repository via
 GitHub raw URLs under `data/screenshots/`.
 
+## Requirements
+
+- Linux with a desktop environment (X11 or Wayland)
+- Python 3.11 or newer
+- PySide6 6.8 or newer (installed automatically)
+
 ## Development
 
 The development setup requires the GNU gettext tools (`xgettext`, `msgmerge`, `msgfmt`).

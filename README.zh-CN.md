@@ -26,18 +26,35 @@ Repo Maid 是一款基于 Python 3 和 Qt 6 的 GNU/Linux 桌面应用，可清�
 
 ![深色模式下的 Repo Maid 主窗口](data/screenshots/main-window-dark.jpg)
 
-## 本地化
+## 安装
 
-Repo Maid 使用 gettext 并检测系统区域设置（`LANGUAGE`、`LC_ALL`、
-`LC_MESSAGES`、`LANG`）。内置简体中文（`zh_CN`）和繁体中文（`zh_TW`）
-翻译。设置 `REPOMAID_LANG=zh_CN` 或 `REPOMAID_LANG=zh_TW` 可覆盖
-检测到的语言。
+### openSUSE Tumbleweed
 
-## 系统要求
+```bash
+sudo zypper addrepo https://download.opensuse.org/repositories/X11:Utilities/openSUSE_Tumbleweed/X11:Utilities.repo
+sudo zypper refresh
+sudo zypper install repomaid
+```
 
-- 带桌面环境的 Linux（X11 或 Wayland）
-- Python 3.11 或更高版本
-- PySide6 6.8 或更高版本（会自动安装）
+### openSUSE Leap 16.1
+
+```bash
+sudo zypper addrepo https://download.opensuse.org/repositories/X11:Utilities/16.1/X11:Utilities.repo
+sudo zypper refresh
+sudo zypper install repomaid
+```
+
+### openSUSE Leap 16.0
+
+```bash
+sudo zypper addrepo https://download.opensuse.org/repositories/X11:Utilities/16.0/X11:Utilities.repo
+sudo zypper refresh
+sudo zypper install repomaid
+```
+
+### 其他发行版
+
+从[发布页面](https://github.com/guoyunhe/repomaid/releases)下载 AppImage。
 
 ## 参与贡献
 
