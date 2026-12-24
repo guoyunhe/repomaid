@@ -172,7 +172,7 @@ run_pyinstaller() {
     --noconfirm \
     --clean \
     --onedir \
-    --name repo-maid \
+    --name repomaid \
     --distpath "$BUILD_DIR/dist" \
     --workpath "$BUILD_DIR/pyinstaller" \
     --specpath "$BUILD_DIR/spec" \
@@ -214,7 +214,7 @@ assemble_appdir() {
     "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
     "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 
-  mv "$BUILD_DIR/dist/repo-maid" "$APPDIR/usr/lib/repo-maid"
+  mv "$BUILD_DIR/dist/repomaid" "$APPDIR/usr/lib/repomaid"
 
   install -m644 "data/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
   install -m644 "data/$APP_ID.desktop" "$APPDIR/usr/share/applications/$APP_ID.desktop"
@@ -230,11 +230,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 export APPDIR="$HERE"
 export PATH="$HERE/usr/bin:${PATH}"
 export XDG_DATA_DIRS="$HERE/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-exec "$HERE/usr/bin/repo-maid" "$@"
+exec "$HERE/usr/bin/repomaid" "$@"
 EOF
   chmod +x "$APPDIR/AppRun"
 
-  cat >"$APPDIR/usr/bin/repo-maid" <<'EOF'
+  cat >"$APPDIR/usr/bin/repomaid" <<'EOF'
 #!/bin/sh
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -242,9 +242,9 @@ if [ -z "${APPDIR:-}" ]; then
   APPDIR="$(cd "$HERE/../.." && pwd)"
   export APPDIR
 fi
-exec "$APPDIR/usr/lib/repo-maid/repo-maid" "$@"
+exec "$APPDIR/usr/lib/repomaid/repomaid" "$@"
 EOF
-  chmod +x "$APPDIR/usr/bin/repo-maid"
+  chmod +x "$APPDIR/usr/bin/repomaid"
 }
 
 package_appimage() {

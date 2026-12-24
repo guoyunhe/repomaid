@@ -69,7 +69,7 @@
     </screenshot>
   </screenshots>
   <provides>
-    <binary>repo-maid</binary>
+    <binary>repomaid</binary>
   </provides>
   <developer id="me.guoyunhe">
     <name>Guo Yunhe</name>

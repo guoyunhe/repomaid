@@ -28,7 +28,7 @@ classifiers = [
 dependencies = ["PySide6>=6.8"]
 
 [project.scripts]
-repo-maid = "repomaid.app:main"
+repomaid = "repomaid.app:main"
 
 [project.urls]
 Homepage = "https://github.com/guoyunhe/repomaid"

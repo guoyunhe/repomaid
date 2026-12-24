@@ -33,8 +33,6 @@ pip install -e . --group dev
 Run the application:
 
 ```bash
-repo-maid
-# or
 python -m repomaid
 ```
 
@@ -71,7 +69,7 @@ python -m build
 ```
 
 This produces a source distribution and a wheel in `dist/`. The wheel installs the
-compiled `.mo` translation catalogs together with the `repo-maid` executable, desktop
+compiled `.mo` translation catalogs together with the `repomaid` executable, desktop
 entry, AppStream metadata and icon.
 
 To build a standalone AppImage:
@@ -95,7 +93,7 @@ install -Dm644 data/me.guoyunhe.repomaid.metainfo.xml ~/.local/share/metainfo/me
 install -Dm644 data/me.guoyunhe.repomaid.svg ~/.local/share/icons/hicolor/scalable/apps/me.guoyunhe.repomaid.svg
 ```
 
-Make sure the `repo-maid` executable is available in `PATH` (for example
+Make sure the `repomaid` executable is available in `PATH` (for example
 `~/.local/bin`) so the desktop entry can launch it.
 
 ## Project layout
