@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import os
+import shutil
+import stat
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QFile
 
-from repomaid.cleanup import execute_cleanup, plan_cleanup, run_cleanup
-from repomaid.repositories import Repository
+from repomaid.cleanup import clean_dependencies, execute_cleanup, plan_cleanup, run_cleanup
+from repomaid.repositories import Repository, windows_long_path
 
 
 def _make_repository(path: Path) -> None:
@@ -61,7 +64,18 @@ def test_plan_cleanup_requires_longer_repository_threshold() -> None:
         plan_cleanup([], dependency_days=-1, repository_days=30)
 
 
-def test_run_cleanup_removes_dependencies_or_whole_repository(tmp_path: Path) -> None:
+def test_run_cleanup_removes_dependencies_or_whole_repository(tmp_path: Path, monkeypatch) -> None:
+    trash_dir = tmp_path / "fake-trash"
+    trash_dir.mkdir()
+
+    def fake_move_to_trash(file_name: str) -> tuple[bool, str]:
+        source = Path(file_name)
+        destination = trash_dir / source.name
+        shutil.move(str(source), str(destination))
+        return True, str(destination)
+
+    monkeypatch.setattr(QFile, "moveToTrash", staticmethod(fake_move_to_trash))
+
     now = datetime.now(UTC)
     old_deps = tmp_path / "old-deps"
     _make_repository(old_deps)
@@ -105,7 +119,18 @@ def test_run_cleanup_removes_dependencies_or_whole_repository(tmp_path: Path) ->
     assert (fresh / "node_modules" / "index.js").exists()
 
 
-def test_execute_cleanup_reports_progress(tmp_path: Path) -> None:
+def test_execute_cleanup_reports_progress(tmp_path: Path, monkeypatch) -> None:
+    trash_dir = tmp_path / "fake-trash"
+    trash_dir.mkdir()
+
+    def fake_move_to_trash(file_name: str) -> tuple[bool, str]:
+        source = Path(file_name)
+        destination = trash_dir / source.name
+        shutil.move(str(source), str(destination))
+        return True, str(destination)
+
+    monkeypatch.setattr(QFile, "moveToTrash", staticmethod(fake_move_to_trash))
+
     now = datetime.now(UTC)
     old_deps = tmp_path / "old-deps"
     _make_repository(old_deps)
@@ -157,3 +182,46 @@ def test_plan_cleanup_skips_protected_repositories() -> None:
 
     assert not plan.clean_dependencies
     assert not plan.clean_repositories
+
+
+def test_clean_dependencies_removes_readonly_files_and_directories(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    _make_repository(repo)
+    deps_dir = repo / "node_modules"
+    sub_dir = deps_dir / "sub"
+    sub_dir.mkdir(parents=True)
+    ro_file = sub_dir / "readonly.txt"
+    ro_file.write_text("readonly\n", encoding="utf-8")
+
+    if os.name == "nt":
+        os.chmod(ro_file, stat.S_IREAD)
+        os.chmod(sub_dir, stat.S_IREAD)
+    else:
+        os.chmod(ro_file, 0o444)
+        os.chmod(sub_dir, 0o555)
+
+    removed = clean_dependencies(Repository(repo, datetime.now(UTC)))
+
+    assert removed == (deps_dir,)
+    assert not deps_dir.exists()
+
+
+def test_clean_dependencies_removes_long_paths(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    _make_repository(repo)
+    deps_dir = repo / "node_modules"
+    deps_dir.mkdir()
+
+    current = windows_long_path(deps_dir)
+    for _ in range(10):
+        current = os.path.join(current, "a" * 30)
+        os.mkdir(current)
+    deep_file = os.path.join(current, "readonly.txt")
+    with open(deep_file, "w", encoding="utf-8") as handle:
+        handle.write("deep\n")
+    os.chmod(deep_file, stat.S_IREAD if os.name == "nt" else 0o444)
+
+    removed = clean_dependencies(Repository(repo, datetime.now(UTC)))
+
+    assert removed == (deps_dir,)
+    assert not deps_dir.exists()

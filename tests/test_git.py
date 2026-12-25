@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 from repomaid.git import GitStatus, get_repository_status
+from repomaid.git import _run_git as run_git_helper
 
 
 def _run_git(repository: Path, *arguments: str) -> None:
@@ -55,3 +57,37 @@ def test_repository_status_marks_commits_without_remote_as_unpushed(tmp_path: Pa
 
     (repository / "untracked.txt").write_text("untracked\n", encoding="utf-8")
     assert get_repository_status(repository) == GitStatus(True, True)
+
+
+def test_run_git_uses_utf8_and_suppresses_console_on_windows(tmp_path: Path, monkeypatch) -> None:
+    captured_kwargs: list[dict[str, object]] = []
+
+    def fake_run(command, **kwargs):
+        captured_kwargs.append(kwargs)
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert run_git_helper(tmp_path, ["status"]) is not None
+    assert captured_kwargs[-1]["encoding"] == "utf-8"
+    assert captured_kwargs[-1]["errors"] == "replace"
+    assert captured_kwargs[-1]["creationflags"] == subprocess.CREATE_NO_WINDOW
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert run_git_helper(tmp_path, ["status"]) is not None
+    assert captured_kwargs[-1]["encoding"] == "utf-8"
+    assert captured_kwargs[-1]["errors"] == "replace"
+    assert "creationflags" not in captured_kwargs[-1]
+
+
+def test_repository_status_handles_non_ascii_filename_with_quotepath_false(
+    tmp_path: Path,
+) -> None:
+    repository = tmp_path / "unicode-repo"
+    _init_repository(repository)
+    _run_git(repository, "config", "core.quotepath", "false")
+    (repository / "測試檔案.txt").write_text("內容\n", encoding="utf-8")
+
+    assert get_repository_status(repository) == GitStatus(True, False)

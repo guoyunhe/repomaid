@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
+import repomaid.resources as resources_module
 from repomaid.resources import (
     app_icon,
     broom_icon,
@@ -37,3 +40,24 @@ def test_linux_theme_icons_use_freedesktop_theme_names(qapp: QApplication, monke
     requested.clear()
     assert not trash_icon().isNull()
     assert requested[0] == "user-trash"
+
+
+def test_breeze_svg_fallback_on_windows(qapp: QApplication, tmp_path: Path, monkeypatch) -> None:
+    actions_dir = tmp_path / "_breeze" / "icons" / "breeze" / "scalable" / "actions"
+    actions_dir.mkdir(parents=True)
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22">'
+        '<rect width="22" height="22" fill="#232629"/></svg>'
+    )
+    for name in ("edit-clear-history", "folder-open", "document-open", "user-trash"):
+        (actions_dir / f"{name}.svg").write_text(svg, encoding="utf-8")
+
+    monkeypatch.setattr(QIcon, "fromTheme", staticmethod(lambda _name, *_args: QIcon()))
+    monkeypatch.setattr(resources_module, "BREEZE_DIR", tmp_path / "_breeze")
+    monkeypatch.setattr(resources_module, "is_breeze_platform", lambda: True)
+    monkeypatch.setattr(resources_module, "is_dark_mode", lambda: False)
+
+    assert not broom_icon().isNull()
+    assert not folder_open_icon().isNull()
+    assert not open_icon().isNull()
+    assert not trash_icon().isNull()

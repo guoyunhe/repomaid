@@ -1,11 +1,13 @@
 import os
+import shutil
 import subprocess
 import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+import pytest
+from PySide6.QtCore import QFile, Qt
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import QApplication, QHeaderView, QMessageBox, QScrollArea
 
@@ -18,6 +20,23 @@ from repomaid.config import Config
 from repomaid.model import RepositoryTreeModel
 from repomaid.repositories import Repository, format_size
 from repomaid.window import MainWindow
+
+
+@pytest.fixture(autouse=True)
+def fake_trash(tmp_path: Path, monkeypatch):
+    trash_dir = tmp_path / "fake-trash"
+    trash_dir.mkdir(exist_ok=True)
+    trashed_paths: list[str] = []
+
+    def fake_move_to_trash(file_name: str) -> tuple[bool, str]:
+        trashed_paths.append(file_name)
+        source = Path(file_name)
+        destination = trash_dir / source.name
+        shutil.move(str(source), str(destination))
+        return True, str(destination)
+
+    monkeypatch.setattr(QFile, "moveToTrash", staticmethod(fake_move_to_trash))
+    return trash_dir, trashed_paths
 
 
 def wait_for(qapp: QApplication, predicate, timeout: float = 2.0) -> bool:
@@ -918,8 +937,10 @@ def test_auto_clean_button_has_icon(qapp: QApplication, tmp_path: Path, monkeypa
 
 
 def test_repository_context_menu_cleans_dependencies_and_trashes_repo(
-    qapp: QApplication, tmp_path: Path
+    qapp: QApplication, tmp_path: Path, fake_trash
 ) -> None:
+    trash_dir, trashed_paths = fake_trash
+
     root = tmp_path / "projects"
     repository_path = root / "repo"
     (repository_path / ".git").mkdir(parents=True)
@@ -949,11 +970,8 @@ def test_repository_context_menu_cleans_dependencies_and_trashes_repo(
 
     actions["Delete Repository"].trigger()
     assert not repository_path.exists()
-    data_home = Path(os.environ["XDG_DATA_HOME"])
-    assert (data_home / "Trash" / "files" / "repo").is_dir()
-    trash_info = (data_home / "Trash" / "info" / "repo.trashinfo").read_text(encoding="utf-8")
-    assert "[Trash Info]" in trash_info
-    assert "Path=" in trash_info
+    assert trashed_paths == [str(repository_path.resolve())]
+    assert (trash_dir / "repo").is_dir()
 
     window.close()
 

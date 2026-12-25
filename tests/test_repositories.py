@@ -1,8 +1,15 @@
+import os
 from pathlib import Path
 
 import pytest
 
-from repomaid.repositories import RepositoryFolder, find_repositories, scan_folder_tree
+from repomaid.repositories import (
+    RepositoryFolder,
+    directory_size,
+    find_repositories,
+    scan_folder_tree,
+    windows_long_path,
+)
 
 
 def test_find_repositories_discovers_repositories(tmp_path: Path) -> None:
@@ -78,3 +85,22 @@ def test_scan_folder_tree_records_dependency_size(tmp_path: Path) -> None:
     repository = tree.children[0]
     assert repository.deps_size == 3072
     assert repository.size == 3172
+
+
+def test_directory_size_handles_long_paths(tmp_path: Path) -> None:
+    current = windows_long_path(tmp_path)
+    for _ in range(10):
+        current = os.path.join(current, "a" * 30)
+        os.mkdir(current)
+    deep_file = os.path.join(current, "payload.bin")
+    with open(deep_file, "wb") as handle:
+        handle.write(b"x" * 128)
+
+    assert directory_size(tmp_path) == 128
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows extended-length path formatting")
+def test_windows_long_path_formatting() -> None:
+    assert windows_long_path(r"C:\foo\bar") == r"\\?\C:\foo\bar"
+    assert windows_long_path(r"\\server\share\dir") == r"\\?\UNC\server\share\dir"
+    assert windows_long_path(r"\\?\C:\foo") == r"\\?\C:\foo"
