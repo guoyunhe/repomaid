@@ -8,7 +8,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-BREEZE_ICONS_RAW_BASE = "https://invent.kde.org/frameworks/breeze-icons/-/raw/master"
+# Prefer the GitHub mirror because invent.kde.org can reject CI runner requests.
+BREEZE_ICONS_RAW_BASES = (
+    "https://raw.githubusercontent.com/KDE/breeze-icons/master",
+    "https://invent.kde.org/frameworks/breeze-icons/-/raw/master",
+)
 
 ICON_NAMES = (
     "edit-clear-history",
@@ -33,10 +37,10 @@ def _fetch_bytes(url: str) -> bytes:
         return response.read()
 
 
-def _fetch_svg_following_symlinks(repo_path: str) -> bytes | None:
+def _fetch_svg_following_symlinks(base_url: str, repo_path: str) -> bytes | None:
     current_path = repo_path
     for _ in range(MAX_SYMLINK_HOPS + 1):
-        url = f"{BREEZE_ICONS_RAW_BASE}/{current_path}"
+        url = f"{base_url}/{current_path}"
         try:
             data = _fetch_bytes(url)
         except urllib.error.HTTPError as error:
@@ -90,14 +94,23 @@ def fetch_breeze_icons(output_dir: Path) -> None:
 
     for icon_name in ICON_NAMES:
         svg_data: bytes | None = None
+        last_error: str | None = None
         for subpath in ICON_SUBPATHS:
             repo_path = f"icons/{subpath}/{icon_name}.svg"
-            svg_data = _fetch_svg_following_symlinks(repo_path)
+            for base_url in BREEZE_ICONS_RAW_BASES:
+                try:
+                    svg_data = _fetch_svg_following_symlinks(base_url, repo_path)
+                except OSError as error:
+                    last_error = f"{base_url}/{repo_path}: {error}"
+                    continue
+                if svg_data is not None:
+                    print(f"Fetched {repo_path}")
+                    break
             if svg_data is not None:
-                print(f"Fetched {repo_path}")
                 break
         if svg_data is None:
-            raise RuntimeError(f"Could not find Breeze icon '{icon_name}' in 'icons'")
+            detail = f" ({last_error})" if last_error else ""
+            raise RuntimeError(f"Could not find Breeze icon '{icon_name}' in 'icons'{detail}")
         (light_actions / f"{icon_name}.svg").write_bytes(svg_data)
         (dark_actions / f"{icon_name}.svg").write_bytes(_to_dark_svg(svg_data))
 
