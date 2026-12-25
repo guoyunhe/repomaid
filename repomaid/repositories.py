@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import datetime
 from os import scandir
@@ -44,8 +45,20 @@ DEPENDENCY_FOLDER_NAMES = frozenset(
 )
 
 
-def directory_size(directory: Path) -> int:
-    """Return the total size in bytes of all regular files under *directory*."""
+def windows_long_path(path: Path | str) -> str:
+    """Return an extended-length path on Windows to bypass the 260-character limit."""
+    raw = os.fspath(path)
+    if os.name != "nt":
+        return raw
+    resolved = os.path.abspath(raw)
+    if resolved.startswith(("\\\\?\\", "\\\\.\\")):
+        return resolved
+    if resolved.startswith("\\\\"):
+        return f"\\\\?\\UNC\\{resolved[2:]}"
+    return f"\\\\?\\{resolved}"
+
+
+def _directory_size(directory: str) -> int:
     total = 0
     try:
         with scandir(directory) as entries:
@@ -56,12 +69,17 @@ def directory_size(directory: Path) -> int:
     for entry in children:
         try:
             if entry.is_dir(follow_symlinks=False):
-                total += directory_size(Path(entry.path))
+                total += _directory_size(entry.path)
             elif entry.is_file(follow_symlinks=False):
                 total += entry.stat(follow_symlinks=False).st_size
         except OSError:
             continue
     return total
+
+
+def directory_size(directory: Path) -> int:
+    """Return the total size in bytes of all regular files under *directory*."""
+    return _directory_size(windows_long_path(directory))
 
 
 def dependency_directories(repository: Path) -> list[Path]:

@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtGui import QIcon
 
 from repomaid import APP_ID
+from repomaid.theme import BREEZE_DIR, is_breeze_platform, is_dark_mode
 
 ICON_FILENAME = f"{APP_ID}.svg"
 
@@ -22,6 +23,13 @@ def _theme_icon(theme_names: tuple[str, ...]) -> QIcon:
         icon = QIcon.fromTheme(name)
         if not icon.isNull():
             return icon
+    if is_breeze_platform():
+        theme_name = "breeze-dark" if is_dark_mode() else "breeze"
+        actions_dir = BREEZE_DIR / "icons" / theme_name / "scalable" / "actions"
+        for name in theme_names:
+            candidate = actions_dir / f"{name}.svg"
+            if candidate.is_file():
+                return QIcon(str(candidate))
     return QIcon()
 
 

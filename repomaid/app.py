@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from repomaid import APP_DESCRIPTION, APP_ID, APP_NAME, __version__
 from repomaid.resources import app_icon
+from repomaid.theme import apply_platform_theme
 from repomaid.window import MainWindow
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ def create_application(argv: list[str] | None = None) -> QApplication:
     app.setOrganizationDomain("guoyunhe.me")
     app.setOrganizationName("Guo Yunhe")
     app.setDesktopFileName(APP_ID)
+    apply_platform_theme(app)
     app.setWindowIcon(app_icon())
     return app
 

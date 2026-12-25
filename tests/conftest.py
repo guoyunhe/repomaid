@@ -28,15 +28,20 @@ def compiled_locale_dir(tmp_path_factory):
 
     source_root = i18n.LOCALE_DIR
     target_root = tmp_path_factory.mktemp("locale")
+    msgfmt = shutil.which("msgfmt")
     for po_path in source_root.glob("*/LC_MESSAGES/*.po"):
         relative = po_path.relative_to(source_root)
         target_po = target_root / relative
         target_po.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(po_path, target_po)
-        subprocess.run(
-            ["msgfmt", "--check", "-o", str(target_po.with_suffix(".mo")), str(po_path)],
-            check=True,
-        )
+        mo_path = target_po.with_suffix(".mo")
+        if msgfmt is not None:
+            subprocess.run(
+                [msgfmt, "--check", "-o", str(mo_path), str(po_path)],
+                check=True,
+            )
+        else:
+            i18n.compile_po_to_mo(po_path, mo_path)
     return target_root
 
 
@@ -49,6 +54,8 @@ def locale_catalog_dir(compiled_locale_dir, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def default_english_locale(monkeypatch, locale_catalog_dir):
+    from PySide6.QtCore import QLocale
+
     from repomaid import i18n
 
     monkeypatch.delenv("REPOMAID_LANG", raising=False)
@@ -56,6 +63,7 @@ def default_english_locale(monkeypatch, locale_catalog_dir):
     monkeypatch.delenv("LC_ALL", raising=False)
     monkeypatch.delenv("LC_MESSAGES", raising=False)
     monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.setattr(QLocale, "system", lambda: QLocale("en_US"))
     i18n.set_language()
     yield
     i18n.set_language("en")

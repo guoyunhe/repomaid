@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import ast
 import gettext
+import io
 import os
+import struct
+import sys
 from pathlib import Path
 
 from repomaid import APP_ID
@@ -31,7 +35,7 @@ def normalize_language(language: str | None) -> str | None:
         return None
     code = code.split(".", 1)[0].split("@", 1)[0].replace("-", "_")
     lowered = code.lower()
-    if lowered in {"c", "posix", "en", "en_us", "en_gb", "en_au", "en_ca"}:
+    if lowered in {"c", "posix", "en"} or lowered.startswith("en_"):
         return "en"
     if lowered == "zh":
         return "zh_CN"
@@ -43,10 +47,35 @@ def normalize_language(language: str | None) -> str | None:
     return code
 
 
+def _detect_qt_language() -> str | None:
+    try:
+        from PySide6.QtCore import QLocale
+    except ImportError:
+        return None
+    locale = QLocale.system()
+    candidates: list[str] = list(locale.uiLanguages())
+    name = locale.name()
+    if name:
+        candidates.append(name)
+
+    fallback: str | None = None
+    for candidate in candidates:
+        normalized = normalize_language(candidate)
+        if not normalized:
+            continue
+        if normalized == "en" or normalized in SUPPORTED_LANGUAGES:
+            return normalized
+        if fallback is None:
+            fallback = normalized
+    return fallback
+
+
 def _detect_language() -> str | None:
     override = os.environ.get("REPOMAID_LANG")
     if override:
         return normalize_language(override)
+    if sys.platform == "win32":
+        return _detect_qt_language()
     for variable in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
         value = os.environ.get(variable)
         if not value:
@@ -55,7 +84,143 @@ def _detect_language() -> str | None:
             normalized = normalize_language(candidate)
             if normalized:
                 return normalized
-    return None
+    return _detect_qt_language()
+
+
+def _unquote_po_string(token: str) -> str:
+    stripped = token.strip()
+    if not (len(stripped) >= 2 and stripped[0] == '"' and stripped[-1] == '"'):
+        raise ValueError(f"Expected quoted PO string literal, got: {token!r}")
+    value = ast.literal_eval(stripped)
+    if not isinstance(value, str):
+        raise ValueError(f"PO literal did not evaluate to str: {token!r}")
+    return value
+
+
+def _parse_po(po_path: Path) -> dict[bytes, bytes]:
+    messages: dict[bytes, bytes] = {}
+    msgctxt: str | None = None
+    msgid: str | None = None
+    msgid_plural: str | None = None
+    msgstr: dict[int, str] = {}
+    section: str | None = None
+    plural_index = 0
+    fuzzy = False
+
+    def flush() -> None:
+        nonlocal msgctxt, msgid, msgid_plural, msgstr, section, plural_index, fuzzy
+        if msgid is not None and not fuzzy:
+            key_text = f"{msgctxt}\x04{msgid}" if msgctxt is not None else msgid
+            if msgid_plural is not None:
+                key_text = f"{key_text}\x00{msgid_plural}"
+                max_index = max(msgstr) if msgstr else -1
+                values = [msgstr.get(i, "") for i in range(max_index + 1)]
+                has_translation = any(values)
+                val_text = "\x00".join(values)
+            else:
+                val_text = msgstr.get(0, "")
+                has_translation = bool(val_text)
+            if has_translation:
+                messages[key_text.encode("utf-8")] = val_text.encode("utf-8")
+        msgctxt = None
+        msgid = None
+        msgid_plural = None
+        msgstr = {}
+        section = None
+        plural_index = 0
+        fuzzy = False
+
+    for raw_line in po_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line:
+            flush()
+            continue
+        if line.startswith("#"):
+            if line.startswith("#,"):
+                flags = {flag.strip() for flag in line[2:].split(",")}
+                if "fuzzy" in flags:
+                    fuzzy = True
+            continue
+        if line.startswith("msgctxt "):
+            msgctxt = _unquote_po_string(line[8:])
+            section = "msgctxt"
+        elif line.startswith("msgid_plural "):
+            msgid_plural = _unquote_po_string(line[13:])
+            section = "msgid_plural"
+        elif line.startswith("msgid "):
+            msgid = _unquote_po_string(line[6:])
+            section = "msgid"
+        elif line.startswith("msgstr["):
+            close = line.index("]")
+            plural_index = int(line[7:close])
+            msgstr[plural_index] = _unquote_po_string(line[close + 1 :])
+            section = "msgstr"
+        elif line.startswith("msgstr "):
+            plural_index = 0
+            msgstr[0] = _unquote_po_string(line[7:])
+            section = "msgstr"
+        elif line.startswith('"'):
+            chunk = _unquote_po_string(line)
+            if section == "msgctxt" and msgctxt is not None:
+                msgctxt += chunk
+            elif section == "msgid" and msgid is not None:
+                msgid += chunk
+            elif section == "msgid_plural" and msgid_plural is not None:
+                msgid_plural += chunk
+            elif section == "msgstr":
+                msgstr[plural_index] = msgstr.get(plural_index, "") + chunk
+        else:
+            raise ValueError(f"Unsupported PO syntax in {po_path}: {raw_line!r}")
+
+    flush()
+    return messages
+
+
+def compile_po_bytes(po_path: Path) -> bytes:
+    """Compile a UTF-8 gettext .po file into little-endian .mo binary bytes."""
+    messages = _parse_po(po_path)
+    keys = sorted(messages)
+    count = len(keys)
+    orig_table_offset = 28
+    trans_table_offset = orig_table_offset + count * 8
+    strings_offset = trans_table_offset + count * 8
+
+    orig_entries: list[tuple[int, int]] = []
+    trans_entries: list[tuple[int, int]] = []
+    orig_blob = bytearray()
+    trans_blob = bytearray()
+
+    for key in keys:
+        orig_entries.append((len(key), strings_offset + len(orig_blob)))
+        orig_blob.extend(key)
+        orig_blob.append(0)
+
+    trans_base = strings_offset + len(orig_blob)
+    for key in keys:
+        value = messages[key]
+        trans_entries.append((len(value), trans_base + len(trans_blob)))
+        trans_blob.extend(value)
+        trans_blob.append(0)
+
+    header = struct.pack(
+        "<Iiiiiii",
+        0x950412DE,
+        0,
+        count,
+        orig_table_offset,
+        trans_table_offset,
+        0,
+        0,
+    )
+    orig_table = b"".join(struct.pack("<ii", length, offset) for length, offset in orig_entries)
+    trans_table = b"".join(struct.pack("<ii", length, offset) for length, offset in trans_entries)
+    return header + orig_table + trans_table + bytes(orig_blob) + bytes(trans_blob)
+
+
+def compile_po_to_mo(po_path: Path, mo_path: Path) -> None:
+    """Compile a .po file and write the resulting .mo catalog to disk."""
+    mo_path.parent.mkdir(parents=True, exist_ok=True)
+    mo_path.write_bytes(compile_po_bytes(po_path))
 
 
 def _load_catalog(code: str) -> gettext.NullTranslations:
@@ -64,9 +229,12 @@ def _load_catalog(code: str) -> gettext.NullTranslations:
             DOMAIN,
             localedir=str(LOCALE_DIR),
             languages=[code],
-            fallback=True,
+            fallback=False,
         )
     except OSError:
+        po_path = LOCALE_DIR / code / "LC_MESSAGES" / f"{DOMAIN}.po"
+        if po_path.is_file():
+            return gettext.GNUTranslations(io.BytesIO(compile_po_bytes(po_path)))
         return gettext.NullTranslations()
 
 

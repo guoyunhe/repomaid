@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import os
 import shutil
+import stat
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -9,7 +12,12 @@ from pathlib import Path
 
 from repomaid.git import get_repository_status
 from repomaid.i18n import _
-from repomaid.repositories import Repository, dependency_directories, format_size
+from repomaid.repositories import (
+    Repository,
+    dependency_directories,
+    format_size,
+    windows_long_path,
+)
 from repomaid.trash import move_to_trash
 
 SECONDS_PER_DAY = 24 * 60 * 60
@@ -110,15 +118,46 @@ def plan_cleanup(
     return CleanupPlan(tuple(clean_dependencies), tuple(clean_repositories))
 
 
+def _handle_remove_readonly(
+    func: Callable[[str], object],
+    path: str,
+    exc: BaseException,
+) -> None:
+    if not isinstance(exc, PermissionError):
+        raise exc
+    try:
+        if not os.path.islink(path):
+            os.chmod(path, stat.S_IRWXU)
+        if os.name != "nt":
+            parent = os.path.dirname(path)
+            if parent and parent != path:
+                parent_mode = os.stat(parent).st_mode
+                os.chmod(parent, parent_mode | stat.S_IWUSR | stat.S_IXUSR)
+    except OSError:
+        raise exc from None
+    func(path)
+
+
+def _remove_tree(directory: Path) -> None:
+    target = windows_long_path(directory)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(target, onexc=_handle_remove_readonly)
+    else:
+        shutil.rmtree(
+            target,
+            onerror=lambda func, path, exc_info: _handle_remove_readonly(func, path, exc_info[1]),
+        )
+
+
 def clean_dependencies(repository: Repository) -> tuple[Path, ...]:
     removed: list[Path] = []
     for directory in dependency_directories(repository.path):
-        shutil.rmtree(directory)
+        _remove_tree(directory)
         removed.append(directory)
     return tuple(removed)
 
 
-def move_repository_to_trash(repository: Repository) -> Path:
+def move_repository_to_trash(repository: Repository) -> Path | None:
     return move_to_trash(repository.path)
 
 

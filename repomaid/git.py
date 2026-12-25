@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,14 +22,21 @@ def _run_git(repository: Path, arguments: list[str]) -> subprocess.CompletedProc
     environment = os.environ.copy()
     environment.setdefault("GIT_OPTIONAL_LOCKS", "0")
     environment.setdefault("LC_ALL", "C")
+    kwargs: dict[str, Any] = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": 10,
+        "env": environment,
+        "check": False,
+    }
+    if sys.platform == "win32":
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
         return subprocess.run(
             ["git", "-C", str(repository), *arguments],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            env=environment,
-            check=False,
+            **kwargs,
         )
     except (OSError, subprocess.SubprocessError):
         return None

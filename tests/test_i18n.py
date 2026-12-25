@@ -1,6 +1,8 @@
+import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+import pytest
+from PySide6.QtCore import QLocale, Qt
 from PySide6.QtWidgets import QApplication
 
 from repomaid import APP_ID, i18n
@@ -28,6 +30,8 @@ def test_normalize_language() -> None:
     assert normalize_language("zh-Hant-TW") == "zh_TW"
     assert normalize_language("zh_HK") == "zh_TW"
     assert normalize_language("en_US.UTF-8") == "en"
+    assert normalize_language("en-Latn-US") == "en"
+    assert normalize_language("en-Latn") == "en"
 
 
 def test_simplified_and_traditional_chinese_translations() -> None:
@@ -45,6 +49,7 @@ def test_simplified_and_traditional_chinese_translations() -> None:
 
 
 def test_window_uses_environment_language(qapp: QApplication, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("LANGUAGE", "zh_CN")
     window = MainWindow(config=Config(tmp_path / "config.json"))
 
@@ -58,3 +63,75 @@ def test_window_uses_environment_language(qapp: QApplication, tmp_path: Path, mo
     )
 
     window.close()
+
+
+class _FakeLocale:
+    def __init__(self, ui_languages: list[str], name: str) -> None:
+        self._ui_languages = ui_languages
+        self._name = name
+
+    def uiLanguages(self) -> list[str]:
+        return list(self._ui_languages)
+
+    def name(self) -> str:
+        return self._name
+
+
+def _clear_locale_env(monkeypatch) -> None:
+    for variable in ("REPOMAID_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(variable, raising=False)
+
+
+@pytest.mark.parametrize(
+    ("ui_languages", "name", "expected_lang", "expected_text"),
+    [
+        (["zh-Hant-TW", "zh-TW", "en-Latn-US", "en-US"], "zh_TW", "zh_TW", "自動清理"),
+        (["zh-Hans-CN", "zh-CN", "en-US"], "zh_CN", "zh_CN", "自动清理"),
+        (["en-Latn-US", "en-US"], "zh_TW", "en", "Auto Clean"),
+        (["ja-JP", "zh-Hant-TW", "en-US"], "ja_JP", "zh_TW", "自動清理"),
+        ([], "zh_CN", "zh_CN", "自动清理"),
+    ],
+)
+def test_qt_locale_fallback(
+    monkeypatch,
+    ui_languages: list[str],
+    name: str,
+    expected_lang: str,
+    expected_text: str,
+) -> None:
+    _clear_locale_env(monkeypatch)
+    monkeypatch.setattr(QLocale, "system", lambda: _FakeLocale(ui_languages, name))
+
+    assert i18n.refresh() == expected_lang
+    assert _("Auto Clean") == expected_text
+
+
+def test_environment_variable_overrides_qt_locale(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    _clear_locale_env(monkeypatch)
+    monkeypatch.setattr(QLocale, "system", lambda: _FakeLocale(["zh-Hant-TW", "zh-TW"], "zh_TW"))
+    monkeypatch.setenv("LANGUAGE", "zh_CN")
+
+    assert i18n.refresh() == "zh_CN"
+    assert _("Auto Clean") == "自动清理"
+
+
+def test_windows_uses_qt_locale_even_when_lang_env_is_set(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
+    _clear_locale_env(monkeypatch)
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.setenv("LANGUAGE", "en_US")
+    monkeypatch.setattr(QLocale, "system", lambda: _FakeLocale(["zh-Hant-TW", "zh-TW"], "en_US"))
+
+    assert i18n.refresh() == "zh_TW"
+    assert _("Auto Clean") == "自動清理"
+
+
+def test_windows_repomaid_lang_overrides_qt_locale(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
+    _clear_locale_env(monkeypatch)
+    monkeypatch.setenv("REPOMAID_LANG", "zh_CN")
+    monkeypatch.setattr(QLocale, "system", lambda: _FakeLocale(["zh-Hant-TW", "zh-TW"], "zh_TW"))
+
+    assert i18n.refresh() == "zh_CN"
+    assert _("Auto Clean") == "自动清理"
