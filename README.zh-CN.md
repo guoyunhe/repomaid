@@ -52,9 +52,13 @@ sudo zypper refresh
 sudo zypper install repomaid
 ```
 
-### 其他发行版
+### 其他 Linux 发行版
 
 从[发布页面](https://github.com/guoyunhe/repomaid/releases)下载 AppImage。
+
+### Windows
+
+从[发布页面](https://github.com/guoyunhe/repomaid/releases)下载 `.exe` 并直接运行。
 
 ## 参与贡献
 

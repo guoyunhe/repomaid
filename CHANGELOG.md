@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- GitHub Actions workflow that builds the Linux AppImage and Windows executable and
+  attaches them to published releases.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed

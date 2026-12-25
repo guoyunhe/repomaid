@@ -53,9 +53,14 @@ sudo zypper refresh
 sudo zypper install repomaid
 ```
 
-### Other distros
+### Other Linux distros
 
-Download AppImage from the [releases page](https://github.com/guoyunhe/repomaid/releases).
+Download the AppImage from the [releases page](https://github.com/guoyunhe/repomaid/releases).
+
+### Windows
+
+Download the `.exe` from the [releases page](https://github.com/guoyunhe/repomaid/releases) and
+run it.
 
 ## Contributing
 

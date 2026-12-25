@@ -91,6 +91,19 @@ a podman container (the image defaults to
 `CONTAINER_IMAGE`), or `USE_CONTAINER=never` to disable the container fallback. Set
 `SKIP_SMOKE_TEST=1` to skip the headless version check of the finished AppImage.
 
+### Release artifacts
+
+Publishing a GitHub release runs the `Release` workflow in
+`.github/workflows/release.yml`. It builds:
+
+- `me.guoyunhe.repomaid-<version>-x86_64.AppImage` on Ubuntu 22.04 with
+  `scripts/build-appimage.sh`
+- `me.guoyunhe.repomaid-<version>-win-x64.exe` on Windows with
+  `scripts/build-windows.ps1 -Mode onefile`
+
+Both files are uploaded to the release. The workflow can also be dispatched manually with
+the tag of an existing release to rebuild its assets.
+
 For a per-user menu entry from a source checkout:
 
 ```bash
@@ -107,8 +120,11 @@ Make sure the `repomaid` executable is available in `PATH` (for example
 ```text
 CONTRIBUTING.md                        Contribution and development guide
 Makefile                               Update .po catalogs, compile .mo files, build AppImage
+.github/workflows/release.yml          Build AppImage and Windows executable on release
 scripts/
   build-appimage.sh                    Build a standalone AppImage with PyInstaller and appimagetool
+  build-windows.ps1                    Build a standalone Windows executable with Nuitka
+  fetch-breeze-assets.py               Fetch KDE Breeze icons for Windows and macOS
 data/                                  Desktop entry, AppStream metadata, icon and screenshots
 po/                                    Chinese gettext catalogs (.po sources and compiled .mo files)
 repomaid/
