@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 
+- Windows platform support, including cross-platform trash handling, Windows Git status
+  checks, Breeze icon fallback, dark mode detection, and compact Windows 11 menu bar styling.
+- Nuitka-based packaging script for Windows executables.
 - GitHub Actions workflow that builds the Linux AppImage and Windows executable and
   attaches them to published releases.
 
@@ -53,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the interface responsive during background scanning and size recalculation.
 - Avoid tree header resize stalls caused by `ResizeToContents` during data updates.
 
-[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.3.0
 [0.2.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.2.0
 [0.1.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.1.0

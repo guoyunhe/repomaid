@@ -6,7 +6,7 @@
 
 # Repo Maid
 
-Repo Maid 是一款基于 Python 3 和 Qt 6 的 GNU/Linux 桌面应用，可清理陈旧项目，
+Repo Maid 是一款基于 Python 3 和 Qt 6 的 GNU/Linux 和 Windows 桌面应用，可清理陈旧项目，
 让你的本地 Git 仓库始终保持整洁。
 
 - 📁 扫描多个文件夹，并在原生树视图中浏览仓库
