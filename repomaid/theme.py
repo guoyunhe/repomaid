@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import configparser
-import os
 import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPalette
 from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle
+
+from repomaid.paths import generic_config_dir
 
 BREEZE_DIR = Path(__file__).resolve().parent / "_breeze"
 
@@ -39,9 +40,7 @@ def _parse_color(value: str) -> QColor | None:
 def _kde_theme_colors() -> tuple[QColor | None, QColor | None]:
     if not sys.platform.startswith("linux"):
         return None, None
-    config_home = os.environ.get("XDG_CONFIG_HOME")
-    base = Path(config_home) if config_home else Path.home() / ".config"
-    config_path = base / "kdeglobals"
+    config_path = generic_config_dir() / "kdeglobals"
     if not config_path.is_file():
         return None, None
 

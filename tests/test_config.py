@@ -2,10 +2,21 @@ import sys
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QStandardPaths
 
 from repomaid import APP_ID
 from repomaid.cache import default_cache_path
 from repomaid.config import Config, default_config_path
+
+
+def _fake_standard_locations(
+    monkeypatch: pytest.MonkeyPatch,
+    locations: dict[QStandardPaths.StandardLocation, Path],
+) -> None:
+    def writable_location(location: QStandardPaths.StandardLocation) -> str:
+        return str(locations[location])
+
+    monkeypatch.setattr(QStandardPaths, "writableLocation", writable_location)
 
 
 def test_config_persists_folders_across_loads(tmp_path: Path) -> None:
@@ -63,9 +74,42 @@ def test_cache_file_lives_next_to_config(tmp_path: Path) -> None:
     assert config.cache_path == tmp_path / "cache.json"
 
 
+def test_linux_uses_qt_config_and_cache_directories(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_home = tmp_path / "xdg-config"
+    cache_home = tmp_path / "xdg-cache"
+    _fake_standard_locations(
+        monkeypatch,
+        {
+            QStandardPaths.StandardLocation.GenericConfigLocation: config_home,
+            QStandardPaths.StandardLocation.GenericCacheLocation: cache_home,
+        },
+    )
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+
+    expected_config = config_home / APP_ID / "config.json"
+    expected_cache = cache_home / APP_ID / "cache.json"
+
+    assert default_config_path() == expected_config
+    assert Config().cache_path == expected_cache
+    assert default_cache_path(expected_config) == expected_cache
+    assert default_cache_path(tmp_path / "custom.json") == tmp_path / "cache.json"
+
+
 def test_macos_uses_library_directories_for_config_and_cache(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _fake_standard_locations(
+        monkeypatch,
+        {
+            QStandardPaths.StandardLocation.GenericDataLocation: tmp_path
+            / "Library"
+            / "Application Support",
+            QStandardPaths.StandardLocation.GenericCacheLocation: tmp_path / "Library" / "Caches",
+        },
+    )
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
@@ -77,3 +121,46 @@ def test_macos_uses_library_directories_for_config_and_cache(
     assert Config().cache_path == expected_cache
     assert default_cache_path(expected_config) == expected_cache
     assert default_cache_path(tmp_path / "custom.json") == tmp_path / "cache.json"
+
+
+def test_windows_uses_qt_appdata_directories(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    local_app_data = tmp_path / "AppData" / "Local"
+    _fake_standard_locations(
+        monkeypatch,
+        {
+            QStandardPaths.StandardLocation.GenericConfigLocation: local_app_data,
+            QStandardPaths.StandardLocation.GenericCacheLocation: local_app_data / "cache",
+        },
+    )
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path / "home"))
+
+    expected_config = local_app_data / APP_ID / "config.json"
+    expected_cache = local_app_data / "cache" / APP_ID / "cache.json"
+
+    assert default_config_path() == expected_config
+    assert Config().cache_path == expected_cache
+    assert default_cache_path(expected_config) == expected_cache
+
+
+def test_windows_keeps_existing_legacy_config_location(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    local_app_data = tmp_path / "AppData" / "Local"
+    _fake_standard_locations(
+        monkeypatch,
+        {
+            QStandardPaths.StandardLocation.GenericConfigLocation: local_app_data,
+            QStandardPaths.StandardLocation.GenericCacheLocation: local_app_data / "cache",
+        },
+    )
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path))
+
+    legacy_config = tmp_path / "xdg-config" / APP_ID / "config.json"
+    legacy_config.parent.mkdir(parents=True)
+    legacy_config.write_text("{}", encoding="utf-8")
+
+    assert default_config_path() == legacy_config
