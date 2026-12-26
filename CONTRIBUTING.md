@@ -112,7 +112,11 @@ Publishing a GitHub release runs the `Release` workflow in
 
 - `me.guoyunhe.repomaid-<version>-x86_64.AppImage` on Ubuntu 22.04 with
   `scripts/build-appimage.sh`
+- `me.guoyunhe.repomaid-<version>-aarch64.AppImage` on Ubuntu 24.04 ARM with
+  `scripts/build-appimage.sh`
 - `me.guoyunhe.repomaid-<version>-win-x64.exe` on Windows with
+  `scripts/build-windows.ps1 -Mode onefile`
+- `me.guoyunhe.repomaid-<version>-win-arm64.exe` on Windows 11 ARM with
   `scripts/build-windows.ps1 -Mode onefile`
 - `me.guoyunhe.repomaid-<version>-macos-arm64.dmg` on `macos-15` with
   `scripts/build-macos.py`

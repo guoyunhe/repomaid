@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- GitHub Actions release workflow now builds and attaches Linux `aarch64` AppImages and
+  Windows ARM64 executables alongside the existing x86_64 builds.
+
 ### Changed
 
 - Resolve configuration, cache, and KDE theme file paths through Qt's standard paths,

@@ -54,11 +54,13 @@ sudo zypper install repomaid
 
 ### 其他 Linux 發行版
 
-從[發行頁面](https://github.com/guoyunhe/repomaid/releases)下載 AppImage。
+從[發行頁面](https://github.com/guoyunhe/repomaid/releases)下載 AppImage。Intel/AMD
+處理器請選擇 `x86_64` 版本，ARM64 裝置請選擇 `aarch64` 版本。
 
 ### Windows
 
-從[發行頁面](https://github.com/guoyunhe/repomaid/releases)下載 `.exe` 並直接執行。
+從[發行頁面](https://github.com/guoyunhe/repomaid/releases)下載 `.exe` 並直接執行。Intel/AMD
+處理器請選擇 `x64` 版本，Windows on ARM 裝置請選擇 `arm64` 版本。
 
 ### macOS
 

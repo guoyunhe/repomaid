@@ -15,9 +15,17 @@ permissions:
 
 jobs:
   linux-appimage:
-    name: Linux AppImage
-    runs-on: ubuntu-22.04
+    name: Linux AppImage (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
     steps:
       - name: Check out release tag
         uses: actions/checkout@v7
@@ -62,6 +70,7 @@ jobs:
       - name: Build AppImage
         env:
           PYTHON: ${{ steps.setup-python.outputs.python-path }}
+          ARCH: ${{ matrix.arch }}
           USE_CONTAINER: never
         run: make appimage
 
@@ -69,12 +78,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/*.AppImage --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "$RELEASE_TAG" dist/*-${{ matrix.arch }}.AppImage --repo "$GITHUB_REPOSITORY" --clobber
 
   windows-exe:
-    name: Windows executable
-    runs-on: windows-latest
+    name: Windows executable (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: x64
+          - runner: windows-11-arm
+            arch: arm64
     steps:
       - name: Check out release tag
         uses: actions/checkout@v7
@@ -86,7 +103,7 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          architecture: x64
+          architecture: ${{ matrix.arch }}
 
       - name: Install Python dependencies
         run: python -m pip install -e . nuitka zstandard
@@ -101,9 +118,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
         run: |
-          $exe = Get-ChildItem -LiteralPath dist -Filter "*.exe" -File | Select-Object -First 1
+          $exe = Get-ChildItem -LiteralPath dist -Filter "*-win-${{ matrix.arch }}.exe" -File | Select-Object -First 1
           if (-not $exe) {
-            throw "No Windows executable found in dist/"
+            throw "No Windows ${{ matrix.arch }} executable found in dist/"
           }
           gh release upload "$env:RELEASE_TAG" "$($exe.FullName)" --repo "$env:GITHUB_REPOSITORY" --clobber
 

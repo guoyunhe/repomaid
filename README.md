@@ -56,11 +56,13 @@ sudo zypper install repomaid
 ### Other Linux distros
 
 Download the AppImage from the [releases page](https://github.com/guoyunhe/repomaid/releases).
+Choose the `x86_64` build for Intel/AMD processors or the `aarch64` build for ARM64 devices.
 
 ### Windows
 
 Download the `.exe` from the [releases page](https://github.com/guoyunhe/repomaid/releases) and
-run it.
+run it. Choose the `x64` build for Intel/AMD processors or the `arm64` build for Windows on
+ARM devices.
 
 ### macOS
 
