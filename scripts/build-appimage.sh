@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Build a standalone AppImage for Repo Maid.
+# Build an AppImage for Repo Maid.
+#
+# The AppImage bundles the Repo Maid Python package and PySide6, but not the
+# CPython interpreter: it runs with the system python3 (3.11 or newer).
 #
 # On openSUSE missing build dependencies are installed with zypper. When
 # building outside openSUSE, or when local dependencies are unavailable, the
@@ -21,6 +24,8 @@ USE_CONTAINER="${USE_CONTAINER:-auto}"
 IN_CONTAINER="${IN_CONTAINER:-0}"
 CONTAINER_IMAGE="${CONTAINER_IMAGE:-registry.opensuse.org/opensuse/tumbleweed}"
 APPIMAGETOOL_URL="${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${ARCH}.AppImage}"
+# PySide6-Essentials provides the QtCore, QtGui, QtWidgets and QtSvg modules used by Repo Maid.
+PYSIDE6_SPEC="${PYSIDE6_SPEC:-PySide6-Essentials>=6.8}"
 SKIP_SMOKE_TEST="${SKIP_SMOKE_TEST:-0}"
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
@@ -60,7 +65,8 @@ zypper_install() {
 
 dependencies_ready() {
   need_cmd make && need_cmd msgfmt && need_cmd curl && need_cmd objdump && need_cmd file &&
-    need_cmd "$PYTHON" && "$PYTHON" -c 'import PySide6, PyInstaller' >/dev/null 2>&1
+    need_cmd "$PYTHON" && "$PYTHON" -c 'import PySide6' >/dev/null 2>&1 &&
+    "$PYTHON" -m pip --version >/dev/null 2>&1
 }
 
 install_dependencies_zypper() {
@@ -93,9 +99,9 @@ install_dependencies_zypper() {
     zypper_install "$pkg" || return 1
   fi
 
-  if ! "$PYTHON" -m PyInstaller --version >/dev/null 2>&1; then
-    pkg="$(python_packages "$pyver" PyInstaller)" || {
-      echo "error: no PyInstaller package found for $pyver" >&2
+  if ! "$PYTHON" -m pip --version >/dev/null 2>&1; then
+    pkg="$(python_packages "$pyver" pip)" || {
+      echo "error: no pip package found for $pyver" >&2
       return 1
     }
     zypper_install "$pkg" || return 1
@@ -132,6 +138,7 @@ run_in_container() {
     -e ARCH="$ARCH" \
     -e SKIP_SMOKE_TEST="$SKIP_SMOKE_TEST" \
     -e APPIMAGETOOL_URL="$APPIMAGETOOL_URL" \
+    -e PYSIDE6_SPEC="$PYSIDE6_SPEC" \
     "$CONTAINER_IMAGE" \
     bash "$ROOT_DIR/scripts/build-appimage.sh"
 }
@@ -140,46 +147,12 @@ prepare_build() {
   info "Compiling translations"
   make mo
 
-  rm -rf "$APPDIR" "$BUILD_DIR/stage" "$BUILD_DIR/dist" "$BUILD_DIR/pyinstaller" "$BUILD_DIR/spec"
-  mkdir -p "$BUILD_DIR/stage/data" "$BUILD_DIR/stage/po" "$BUILD_DIR/stage/meta"
-
-  cp "data/$APP_ID.svg" "$BUILD_DIR/stage/data/"
+  rm -rf "$APPDIR"
 
   shopt -s nullglob
   local mo_files=(po/*/LC_MESSAGES/*.mo)
   shopt -u nullglob
   [ "${#mo_files[@]}" -gt 0 ] || die "no compiled .mo files found; check translations"
-  local mo rel
-  for mo in "${mo_files[@]}"; do
-    rel="${mo#po/}"
-    mkdir -p "$BUILD_DIR/stage/po/$(dirname "$rel")"
-    cp "$mo" "$BUILD_DIR/stage/po/$rel"
-  done
-
-  local dist_info="$BUILD_DIR/stage/meta/repo_maid-${VERSION}.dist-info"
-  mkdir -p "$dist_info"
-  cat >"$dist_info/METADATA" <<EOF
-Metadata-Version: 2.1
-Name: repo-maid
-Version: ${VERSION}
-EOF
-}
-
-run_pyinstaller() {
-  info "Bundling application with PyInstaller"
-  PYTHONPATH="$BUILD_DIR/stage/meta${PYTHONPATH:+:$PYTHONPATH}" \
-    "$PYTHON" -m PyInstaller \
-    --noconfirm \
-    --clean \
-    --onedir \
-    --name repomaid \
-    --distpath "$BUILD_DIR/dist" \
-    --workpath "$BUILD_DIR/pyinstaller" \
-    --specpath "$BUILD_DIR/spec" \
-    --paths "$ROOT_DIR" \
-    --add-data "$BUILD_DIR/stage/data:data" \
-    --add-data "$BUILD_DIR/stage/po:po" \
-    "$ROOT_DIR/repomaid/__main__.py"
 }
 
 render_png_icon() {
@@ -206,15 +179,61 @@ PY
 
 assemble_appdir() {
   info "Assembling AppDir"
+  local app_dir="$APPDIR/usr/lib/repomaid/app"
+  local site_packages="$APPDIR/usr/lib/repomaid/site-packages"
+
   mkdir -p \
     "$APPDIR/usr/bin" \
-    "$APPDIR/usr/lib" \
+    "$app_dir/data" \
+    "$site_packages" \
     "$APPDIR/usr/share/applications" \
     "$APPDIR/usr/share/metainfo" \
     "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
     "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 
-  mv "$BUILD_DIR/dist/repomaid" "$APPDIR/usr/lib/repomaid"
+  info "Copying application"
+  cp -R "$ROOT_DIR/repomaid" "$app_dir/"
+  find "$app_dir/repomaid" -type d -name __pycache__ -prune -exec rm -rf {} +
+  find "$app_dir/repomaid" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+  rm -rf "$app_dir/repomaid/_breeze"
+  cp "data/$APP_ID.svg" "$app_dir/data/"
+
+  shopt -s nullglob
+  local mo_files=(po/*/LC_MESSAGES/*.mo)
+  shopt -u nullglob
+  [ "${#mo_files[@]}" -gt 0 ] || die "no compiled .mo files found; check translations"
+  local mo rel
+  for mo in "${mo_files[@]}"; do
+    rel="${mo#po/}"
+    mkdir -p "$app_dir/repomaid/locale/$(dirname "$rel")"
+    cp "$mo" "$app_dir/repomaid/locale/$rel"
+  done
+
+  local dist_info="$app_dir/repo_maid-${VERSION}.dist-info"
+  mkdir -p "$dist_info"
+  cat >"$dist_info/METADATA" <<EOF
+Metadata-Version: 2.1
+Name: repo-maid
+Version: ${VERSION}
+EOF
+
+  cat >"$app_dir/launch.py" <<'PY'
+from repomaid.app import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+PY
+
+  info "Installing Python dependencies into AppDir"
+  # Select wheels compatible with the minimum system Python version (3.11).
+  "$PYTHON" -m pip install \
+    --disable-pip-version-check \
+    --no-compile \
+    --only-binary=:all: \
+    --python-version 3.11 \
+    --quiet \
+    --target "$site_packages" \
+    "$PYSIDE6_SPEC"
 
   install -m644 "data/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
   install -m644 "data/$APP_ID.desktop" "$APPDIR/usr/share/applications/$APP_ID.desktop"
@@ -242,7 +261,17 @@ if [ -z "${APPDIR:-}" ]; then
   APPDIR="$(cd "$HERE/../.." && pwd)"
   export APPDIR
 fi
-exec "$APPDIR/usr/lib/repomaid/repomaid" "$@"
+PYTHON="${REPOMAID_PYTHON:-python3}"
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+  echo "error: Repo Maid requires Python 3.11 or newer, but python3 was not found" >&2
+  exit 1
+fi
+if ! "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+  echo "error: Repo Maid requires Python 3.11 or newer" >&2
+  exit 1
+fi
+export PYTHONPATH="$APPDIR/usr/lib/repomaid/app:$APPDIR/usr/lib/repomaid/site-packages${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PYTHON" "$APPDIR/usr/lib/repomaid/app/launch.py" "$@"
 EOF
   chmod +x "$APPDIR/usr/bin/repomaid"
 }
@@ -322,6 +351,5 @@ else
 fi
 
 prepare_build
-run_pyinstaller
 assemble_appdir
 package_appimage

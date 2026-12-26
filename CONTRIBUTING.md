@@ -79,18 +79,21 @@ This produces a source distribution and a wheel in `dist/`. The wheel installs t
 compiled `.mo` translation catalogs together with the `repomaid` executable, desktop
 entry, AppStream metadata and icon.
 
-To build a standalone AppImage:
+To build an AppImage:
 
 ```bash
 make appimage
 ```
 
 The build script installs missing dependencies with `zypper` on openSUSE and writes
-`dist/me.guoyunhe.repomaid-<version>-linux-<arch>.AppImage`. Use `USE_CONTAINER=always` to build inside
-a podman container (the image defaults to
-`registry.opensuse.org/opensuse/tumbleweed` and can be changed with
-`CONTAINER_IMAGE`), or `USE_CONTAINER=never` to disable the container fallback. Set
-`SKIP_SMOKE_TEST=1` to skip the headless version check of the finished AppImage.
+`dist/me.guoyunhe.repomaid-<version>-linux-<arch>.AppImage`. The AppImage bundles the Repo Maid
+Python package and PySide6 Essentials, but not the CPython interpreter: it runs with the system
+`python3` (3.11 or newer). The bundled PySide6 requirement defaults to
+`PySide6-Essentials>=6.8` and can be overridden with `PYSIDE6_SPEC`. Use `USE_CONTAINER=always`
+to build inside a podman container (the image defaults to
+`registry.opensuse.org/opensuse/tumbleweed` and can be changed with `CONTAINER_IMAGE`), or
+`USE_CONTAINER=never` to disable the container fallback. Set `SKIP_SMOKE_TEST=1` to skip the
+headless version check of the finished AppImage.
 
 To build a macOS application bundle and DMG (on macOS):
 
@@ -110,9 +113,9 @@ or `--no-fetch-breeze` to require previously fetched icons.
 Publishing a GitHub release runs the `Release` workflow in
 `.github/workflows/release.yml`. It builds:
 
-- `me.guoyunhe.repomaid-<version>-linux-x86_64.AppImage` on Ubuntu 22.04 with
+- `me.guoyunhe.repomaid-<version>-linux-x86_64.AppImage` on `ubuntu-latest` with
   `scripts/build-appimage.sh`
-- `me.guoyunhe.repomaid-<version>-linux-aarch64.AppImage` on Ubuntu 24.04 ARM with
+- `me.guoyunhe.repomaid-<version>-linux-aarch64.AppImage` on `ubuntu-26.04-arm` with
   `scripts/build-appimage.sh`
 - `me.guoyunhe.repomaid-<version>-win-x64.exe` on Windows with
   `scripts/build-windows.ps1 -Mode onefile`
@@ -144,7 +147,7 @@ CONTRIBUTING.md                        Contribution and development guide
 Makefile                               Update .po catalogs, compile .mo files, build AppImage and macOS DMG
 .github/workflows/release.yml          Build AppImage, Windows executable and macOS DMG on release
 scripts/
-  build-appimage.sh                    Build a standalone AppImage with PyInstaller and appimagetool
+  build-appimage.sh                    Build an AppImage using system Python and appimagetool
   build-macos.py                       Build a macOS app bundle and DMG with PyInstaller
   build-windows.ps1                    Build a standalone Windows executable with Nuitka
   fetch-breeze-assets.py               Fetch KDE Breeze icons for Windows and macOS
