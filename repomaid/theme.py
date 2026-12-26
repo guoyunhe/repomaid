@@ -37,6 +37,8 @@ def _parse_color(value: str) -> QColor | None:
 
 
 def _kde_theme_colors() -> tuple[QColor | None, QColor | None]:
+    if not sys.platform.startswith("linux"):
+        return None, None
     config_home = os.environ.get("XDG_CONFIG_HOME")
     base = Path(config_home) if config_home else Path.home() / ".config"
     config_path = base / "kdeglobals"

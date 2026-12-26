@@ -11,7 +11,7 @@ SOURCES := $(shell find repomaid -name '*.py' -not -path '*/__pycache__/*')
 PO_FILES := $(foreach lang,$(LANGUAGES),$(LOCALE_DIR)/$(lang)/LC_MESSAGES/$(DOMAIN).po)
 MO_FILES := $(PO_FILES:.po=.mo)
 
-.PHONY: all po mo appimage clean
+.PHONY: all po mo appimage macos clean
 
 all: po mo
 
@@ -39,6 +39,9 @@ $(MO_FILES): %.mo: %.po
 appimage:
 	scripts/build-appimage.sh
 
+macos:
+	$(PYTHON) scripts/build-macos.py
+
 clean:
 	rm -f $(MO_FILES) $(POT)
-	rm -rf build/appimage
+	rm -rf build/appimage build/macos

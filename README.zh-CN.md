@@ -6,7 +6,7 @@
 
 # Repo Maid
 
-Repo Maid 是一款基于 Python 3 和 Qt 6 的 GNU/Linux 和 Windows 桌面应用，可清理陈旧项目，
+Repo Maid 是一款基于 Python 3 和 Qt 6 的 GNU/Linux、Windows 和 macOS 桌面应用，可清理陈旧项目，
 让你的本地 Git 仓库始终保持整洁。
 
 - 📁 扫描多个文件夹，并在原生树视图中浏览仓库
@@ -59,6 +59,15 @@ sudo zypper install repomaid
 ### Windows
 
 从[发布页面](https://github.com/guoyunhe/repomaid/releases)下载 `.exe` 并直接运行。
+
+### macOS
+
+从[发布页面](https://github.com/guoyunhe/repomaid/releases)下载 `.dmg`，打开后将 Repo Maid
+拖入“应用程序”文件夹。
+
+Apple Silicon 芯片请选择 `arm64` 版本，Intel 芯片请选择 `x64` 版本。发布版本使用临时签名
+（ad-hoc），未经过 Apple 公证；如果 macOS 阻止首次打开，请在“系统设置”→“隐私与安全性”中
+允许 Repo Maid，或右键点击应用并选择“打开”。
 
 ## 参与贡献
 

@@ -1,8 +1,11 @@
+import sys
 from pathlib import Path
 
 import pytest
 
-from repomaid.config import Config
+from repomaid import APP_ID
+from repomaid.cache import default_cache_path
+from repomaid.config import Config, default_config_path
 
 
 def test_config_persists_folders_across_loads(tmp_path: Path) -> None:
@@ -58,3 +61,19 @@ def test_cache_file_lives_next_to_config(tmp_path: Path) -> None:
     config = Config(tmp_path / "config.json")
 
     assert config.cache_path == tmp_path / "cache.json"
+
+
+def test_macos_uses_library_directories_for_config_and_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
+
+    expected_config = tmp_path / "Library" / "Application Support" / APP_ID / "config.json"
+    expected_cache = tmp_path / "Library" / "Caches" / APP_ID / "cache.json"
+
+    assert default_config_path() == expected_config
+    assert Config().cache_path == expected_cache
+    assert default_cache_path(expected_config) == expected_cache
+    assert default_cache_path(tmp_path / "custom.json") == tmp_path / "cache.json"

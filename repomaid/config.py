@@ -2,22 +2,15 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from repomaid import APP_ID
+from repomaid.paths import default_cache_path, default_config_path
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_DEPENDENCY_CLEANUP_DAYS = 30
 DEFAULT_REPOSITORY_CLEANUP_DAYS = 90
-
-
-def default_config_path() -> Path:
-    base = os.environ.get("XDG_CONFIG_HOME")
-    config_home = Path(base) if base else Path.home() / ".config"
-    return config_home / APP_ID / "config.json"
 
 
 def normalize_folder(folder: Path | str) -> Path:
@@ -53,7 +46,7 @@ class Config:
 
     @property
     def cache_path(self) -> Path:
-        return self.path.parent / "cache.json"
+        return default_cache_path(self.path)
 
     @property
     def dependency_cleanup_days(self) -> int:

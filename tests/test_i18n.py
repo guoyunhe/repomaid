@@ -127,6 +127,17 @@ def test_windows_uses_qt_locale_even_when_lang_env_is_set(monkeypatch) -> None:
     assert _("Auto Clean") == "自動清理"
 
 
+def test_macos_uses_qt_locale_even_when_lang_env_is_set(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "platform", "darwin")
+    _clear_locale_env(monkeypatch)
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.setenv("LANGUAGE", "en_US")
+    monkeypatch.setattr(QLocale, "system", lambda: _FakeLocale(["zh-Hant-TW", "zh-TW"], "en_US"))
+
+    assert i18n.refresh() == "zh_TW"
+    assert _("Auto Clean") == "自動清理"
+
+
 def test_windows_repomaid_lang_overrides_qt_locale(monkeypatch) -> None:
     monkeypatch.setattr(sys, "platform", "win32")
     _clear_locale_env(monkeypatch)

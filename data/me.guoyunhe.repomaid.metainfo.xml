@@ -9,15 +9,15 @@
   <summary xml:lang="zh-TW">讓你的本機 Git 儲存庫保持整潔</summary>
   <description>
     <p>
-      Repo Maid is a Python 3 + Qt 6 desktop application for GNU/Linux and Windows that keeps
-      local Git repositories spotless by sweeping away stale projects.
+      Repo Maid is a Python 3 + Qt 6 desktop application for GNU/Linux, Windows and macOS that
+      keeps local Git repositories spotless by sweeping away stale projects.
     </p>
     <p xml:lang="zh-CN">
-      Repo Maid 是一款基于 Python 3 和 Qt 6 的 GNU/Linux 和 Windows 桌面应用，可清理陈旧项目，
+      Repo Maid 是一款基于 Python 3 和 Qt 6 的 GNU/Linux、Windows 和 macOS 桌面应用，可清理陈旧项目，
       让你的本地 Git 仓库始终保持整洁。
     </p>
     <p xml:lang="zh-TW">
-      Repo Maid 是一款以 Python 3 與 Qt 6 打造的 GNU/Linux 與 Windows 桌面應用程式，可清理陳舊專案，
+      Repo Maid 是一款以 Python 3 與 Qt 6 打造的 GNU/Linux、Windows 與 macOS 桌面應用程式，可清理陳舊專案，
       讓你的本機 Git 儲存庫保持整潔。
     </p>
     <ul>

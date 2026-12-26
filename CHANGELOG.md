@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- macOS application packaging: standalone `Repo Maid.app` bundle and `.dmg` disk image for
+  Apple Silicon (`arm64`) and Intel (`x64`) Macs.
+- GitHub Actions release workflow now builds and attaches macOS DMGs alongside the Linux
+  AppImage and Windows executable.
+
+### Changed
+
+- Use macOS standard `~/Library/Application Support` and `~/Library/Caches` directories for
+  configuration and cache files on macOS.
+- Use Qt's system menu roles and standard Delete shortcut on macOS, and detect the system
+  language through Qt's locale instead of POSIX environment variables.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

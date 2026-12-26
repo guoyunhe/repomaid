@@ -74,7 +74,7 @@ def _detect_language() -> str | None:
     override = os.environ.get("REPOMAID_LANG")
     if override:
         return normalize_language(override)
-    if sys.platform == "win32":
+    if sys.platform in ("win32", "darwin"):
         return _detect_qt_language()
     for variable in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
         value = os.environ.get(variable)

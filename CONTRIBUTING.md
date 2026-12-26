@@ -22,9 +22,10 @@ GitHub raw URLs under `data/screenshots/`.
 
 ## Requirements
 
-- Linux with a desktop environment (X11 or Wayland)
+- Linux with a desktop environment (X11 or Wayland), Windows, or macOS
 - Python 3.11 or newer
 - PySide6 6.8 or newer (installed automatically)
+- Xcode Command Line Tools for building the macOS DMG (`iconutil`, `hdiutil`, `codesign`)
 
 ## Development
 
@@ -91,6 +92,19 @@ a podman container (the image defaults to
 `CONTAINER_IMAGE`), or `USE_CONTAINER=never` to disable the container fallback. Set
 `SKIP_SMOKE_TEST=1` to skip the headless version check of the finished AppImage.
 
+To build a macOS application bundle and DMG (on macOS):
+
+```bash
+python3 -m pip install -e . pyinstaller
+make macos
+```
+
+This writes `dist/me.guoyunhe.repomaid-<version>-macos-<arch>.dmg` containing
+`Repo Maid.app`. The script fetches Breeze icons, compiles translations, renders the
+application icon, runs PyInstaller, signs the bundle ad-hoc, and runs an offscreen version
+smoke test. Use `python3 scripts/build-macos.py --skip-smoke-test` to skip the smoke test
+or `--no-fetch-breeze` to require previously fetched icons.
+
 ### Release artifacts
 
 Publishing a GitHub release runs the `Release` workflow in
@@ -100,8 +114,12 @@ Publishing a GitHub release runs the `Release` workflow in
   `scripts/build-appimage.sh`
 - `me.guoyunhe.repomaid-<version>-win-x64.exe` on Windows with
   `scripts/build-windows.ps1 -Mode onefile`
+- `me.guoyunhe.repomaid-<version>-macos-arm64.dmg` on `macos-15` with
+  `scripts/build-macos.py`
+- `me.guoyunhe.repomaid-<version>-macos-x64.dmg` on `macos-15-intel` with
+  `scripts/build-macos.py`
 
-Both files are uploaded to the release. The workflow can also be dispatched manually with
+All artifacts are uploaded to the release. The workflow can also be dispatched manually with
 the tag of an existing release to rebuild its assets.
 
 For a per-user menu entry from a source checkout:
@@ -119,10 +137,11 @@ Make sure the `repomaid` executable is available in `PATH` (for example
 
 ```text
 CONTRIBUTING.md                        Contribution and development guide
-Makefile                               Update .po catalogs, compile .mo files, build AppImage
-.github/workflows/release.yml          Build AppImage and Windows executable on release
+Makefile                               Update .po catalogs, compile .mo files, build AppImage and macOS DMG
+.github/workflows/release.yml          Build AppImage, Windows executable and macOS DMG on release
 scripts/
   build-appimage.sh                    Build a standalone AppImage with PyInstaller and appimagetool
+  build-macos.py                       Build a macOS app bundle and DMG with PyInstaller
   build-windows.ps1                    Build a standalone Windows executable with Nuitka
   fetch-breeze-assets.py               Fetch KDE Breeze icons for Windows and macOS
 data/                                  Desktop entry, AppStream metadata, icon and screenshots
@@ -140,6 +159,7 @@ repomaid/
   workers.py                           Background scan and size workers
   model.py                             Qt tree model for folders and repositories
   config.py                            Persistent folders and cleanup settings
+  paths.py                             Platform-specific configuration and cache paths
   cache.py                             Unified cache for tree and repository metadata
   cleanup.py                           Dependency and repository cleanup logic
   trash.py                             Freedesktop trash integration

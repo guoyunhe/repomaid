@@ -106,3 +106,40 @@ jobs:
             throw "No Windows executable found in dist/"
           }
           gh release upload "$env:RELEASE_TAG" "$($exe.FullName)" --repo "$env:GITHUB_REPOSITORY" --clobber
+
+  macos-dmg:
+    name: macOS DMG (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+
+      - name: Set up Python
+        id: setup-python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.arch }}
+
+      - name: Install Python dependencies
+        run: python -m pip install -e . pyinstaller
+
+      - name: Build macOS DMG
+        run: python scripts/build-macos.py
+
+      - name: Upload DMG to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+        run: gh release upload "$RELEASE_TAG" dist/*.dmg --repo "$GITHUB_REPOSITORY" --clobber

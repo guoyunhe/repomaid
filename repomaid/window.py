@@ -188,12 +188,13 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
         rescan_action.triggered.connect(self.rescan_folders)
 
         remove_action = QAction(_("Remove Selected Folder"), self)
-        remove_action.setShortcut(QKeySequence(Qt.Key.Key_Delete))
+        remove_action.setShortcut(QKeySequence.StandardKey.Delete)
         remove_action.triggered.connect(self._remove_selected)
         self._remove_action = remove_action
         self._tree_view.addAction(remove_action)
 
         quit_action = QAction(_("Quit"), self)
+        quit_action.setMenuRole(QAction.MenuRole.QuitRole)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         quit_action.triggered.connect(self.close)
 
@@ -245,6 +246,7 @@ class MainWindow(QMainWindow, CleanupActionsMixin):
             view_menu.addAction(action)
 
         about_action = QAction(_("About {app_name}").format(app_name=APP_NAME), self)
+        about_action.setMenuRole(QAction.MenuRole.AboutRole)
         about_action.triggered.connect(self._show_about)
 
         file_menu = self.menuBar().addMenu(_("&File"))

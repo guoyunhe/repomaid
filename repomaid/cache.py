@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from repomaid import paths
 from repomaid.repositories import Repository, RepositoryFolder, RepositoryNode
 
 logger = logging.getLogger(__name__)
@@ -53,9 +54,9 @@ def repository_signature(repository: Path) -> str:
     return json.dumps(payload, separators=(",", ":"), sort_keys=True)
 
 
-def default_cache_path(config_path: Path) -> Path:
-    """Return the shared cache file path next to the config file."""
-    return Path(config_path).parent / "cache.json"
+def default_cache_path(config_path: Path, *, platform: str | None = None) -> Path:
+    """Return the shared cache file path for the given config path."""
+    return paths.default_cache_path(config_path, platform=platform)
 
 
 def _read_cache_file(path: Path) -> dict[str, object]:

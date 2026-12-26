@@ -6,8 +6,8 @@
 
 # Repo Maid
 
-Repo Maid is a Python 3 + Qt 6 desktop application for GNU/Linux and Windows that keeps
-local Git repositories spotless by sweeping away stale projects.
+Repo Maid is a Python 3 + Qt 6 desktop application for GNU/Linux, Windows and macOS that
+keeps local Git repositories spotless by sweeping away stale projects.
 
 - 📁 Scan multiple folders and browse repositories in a native tree view
 - 💾 Remember scanned folders between sessions and remove them at any time
@@ -61,6 +61,15 @@ Download the AppImage from the [releases page](https://github.com/guoyunhe/repom
 
 Download the `.exe` from the [releases page](https://github.com/guoyunhe/repomaid/releases) and
 run it.
+
+### macOS
+
+Download the `.dmg` from the [releases page](https://github.com/guoyunhe/repomaid/releases),
+open it, and drag Repo Maid to Applications.
+
+Choose the `arm64` build for Apple Silicon or the `x64` build for Intel Macs. Release
+builds are ad-hoc signed and not notarized; if macOS blocks the first launch, allow Repo
+Maid in System Settings → Privacy & Security or right-click the app and choose Open.
 
 ## Contributing
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QFile, Qt
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence
 from PySide6.QtWidgets import QApplication, QHeaderView, QMessageBox, QScrollArea
 
 from repomaid import APP_NAME, languages, repositories
@@ -55,6 +55,19 @@ def test_main_window_starts_empty(qapp: QApplication, tmp_path: Path) -> None:
 
     assert window.windowTitle() == APP_NAME
     assert window.repository_model.rowCount() == 0
+
+    window.close()
+
+
+def test_macos_menu_roles_and_standard_delete_shortcut(qapp: QApplication, tmp_path: Path) -> None:
+    window = MainWindow(config=Config(tmp_path / "config.json"))
+    actions = {action.text(): action for action in window.findChildren(QAction)}
+
+    assert actions["About Repo Maid"].menuRole() == QAction.MenuRole.AboutRole
+    assert actions["Quit"].menuRole() == QAction.MenuRole.QuitRole
+    assert actions["Remove Selected Folder"].shortcut() == QKeySequence(
+        QKeySequence.StandardKey.Delete
+    )
 
     window.close()
 

@@ -1,9 +1,11 @@
+import sys
 from pathlib import Path
 
 import pytest
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import QApplication, QMainWindow, QStyleFactory
 
+from repomaid import theme as theme_module
 from repomaid.theme import (
     _CompactMenuBarStyle,
     apply_platform_theme,
@@ -21,9 +23,25 @@ def test_theme_colors_prefer_kde_color_scheme(tmp_path: Path, monkeypatch) -> No
         encoding="utf-8",
     )
     monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    monkeypatch.setattr(sys, "platform", "linux")
 
     assert warning_color() == QColor(241, 170, 12)
     assert error_color() == QColor(218, 68, 83)
+
+
+def test_theme_colors_ignore_kde_config_on_macos(tmp_path: Path, monkeypatch) -> None:
+    config_home = tmp_path / "config"
+    config_home.mkdir()
+    (config_home / "kdeglobals").write_text(
+        "[Colors:View]\nForegroundNeutral=241,170,12\nForegroundNegative=218,68,83\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(theme_module, "is_dark_mode", lambda _app=None: False)
+
+    assert warning_color() == QColor("#b45309")
+    assert error_color() == QColor("#c01c28")
 
 
 def test_is_breeze_platform() -> None:
