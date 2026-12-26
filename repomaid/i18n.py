@@ -3,24 +3,54 @@ from __future__ import annotations
 import ast
 import gettext
 import io
+import logging
 import os
 import struct
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from repomaid import APP_ID
+
+if TYPE_CHECKING:
+    from PySide6.QtCore import QCoreApplication, QTranslator
+
+logger = logging.getLogger(__name__)
 
 DOMAIN = APP_ID
 _PACKAGE_LOCALE_DIR = Path(__file__).resolve().parent / "locale"
 _SOURCE_LOCALE_DIR = Path(__file__).resolve().parent.parent / "po"
-LOCALE_DIR = _PACKAGE_LOCALE_DIR if _PACKAGE_LOCALE_DIR.is_dir() else _SOURCE_LOCALE_DIR
 SUPPORTED_LANGUAGES = ("zh_CN", "zh_TW")
 _ENV_VARS = ("REPOMAID_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
+
+
+def _has_catalogs(directory: Path) -> bool:
+    if not directory.is_dir():
+        return False
+    return any(directory.glob(f"*/LC_MESSAGES/{DOMAIN}.mo")) or any(
+        directory.glob(f"*/LC_MESSAGES/{DOMAIN}.po")
+    )
+
+
+def _resolve_locale_dir() -> Path:
+    candidates = (
+        _PACKAGE_LOCALE_DIR,
+        Path(sys.executable).resolve().parent / "repomaid" / "locale",
+        _SOURCE_LOCALE_DIR,
+    )
+    for candidate in candidates:
+        if _has_catalogs(candidate):
+            return candidate
+    return _PACKAGE_LOCALE_DIR if _PACKAGE_LOCALE_DIR.is_dir() else _SOURCE_LOCALE_DIR
+
+
+LOCALE_DIR = _resolve_locale_dir()
 
 _translation: gettext.NullTranslations = gettext.NullTranslations()
 _language = "en"
 _manual_language: str | None = None
 _last_env_snapshot: tuple[str | None, ...] | None = None
+_qt_translator: QTranslator | None = None
 
 
 def _env_snapshot() -> tuple[str | None, ...]:
@@ -41,7 +71,7 @@ def normalize_language(language: str | None) -> str | None:
         return "zh_CN"
     if lowered.startswith("zh_"):
         tokens = set(lowered.split("_"))
-        if tokens & {"tw", "hk", "mo", "hant"} or "hant" in lowered:
+        if tokens & {"tw", "hk", "mo", "hant", "cht"} or "hant" in lowered:
             return "zh_TW"
         return "zh_CN"
     return code
@@ -130,7 +160,7 @@ def _parse_po(po_path: Path) -> dict[bytes, bytes]:
         plural_index = 0
         fuzzy = False
 
-    for raw_line in po_path.read_text(encoding="utf-8").splitlines():
+    for raw_line in po_path.read_text(encoding="utf-8-sig").splitlines():
         line = raw_line.strip()
         if not line:
             flush()
@@ -235,6 +265,7 @@ def _load_catalog(code: str) -> gettext.NullTranslations:
         po_path = LOCALE_DIR / code / "LC_MESSAGES" / f"{DOMAIN}.po"
         if po_path.is_file():
             return gettext.GNUTranslations(io.BytesIO(compile_po_bytes(po_path)))
+        logger.warning("Translation catalog for %r not found under %s", code, LOCALE_DIR)
         return gettext.NullTranslations()
 
 
@@ -265,6 +296,40 @@ def refresh() -> str:
 
 def current_language() -> str:
     return _language
+
+
+def install_qt_translator(app: QCoreApplication) -> QTranslator | None:
+    """Install Qt's built-in translator for the active language."""
+    global _qt_translator
+    try:
+        from PySide6.QtCore import QLibraryInfo, QTranslator
+    except ImportError:
+        return None
+
+    if _qt_translator is not None:
+        app.removeTranslator(_qt_translator)
+        _qt_translator = None
+
+    code = current_language()
+    if not code or code == "en":
+        return None
+
+    candidates = (
+        LOCALE_DIR / "qt",
+        _PACKAGE_LOCALE_DIR / "qt",
+        Path(sys.executable).resolve().parent / "repomaid" / "locale" / "qt",
+        Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)),
+    )
+    qm_name = f"qtbase_{code}"
+    for candidate in candidates:
+        if not candidate.is_dir():
+            continue
+        translator = QTranslator()
+        if translator.load(qm_name, str(candidate)):
+            app.installTranslator(translator)
+            _qt_translator = translator
+            return translator
+    return None
 
 
 def _ensure_language() -> None:

@@ -29,6 +29,7 @@ def test_normalize_language() -> None:
     assert normalize_language("zh_TW") == "zh_TW"
     assert normalize_language("zh-Hant-TW") == "zh_TW"
     assert normalize_language("zh_HK") == "zh_TW"
+    assert normalize_language("zh-CHT") == "zh_TW"
     assert normalize_language("en_US.UTF-8") == "en"
     assert normalize_language("en-Latn-US") == "en"
     assert normalize_language("en-Latn") == "en"
@@ -135,3 +136,28 @@ def test_windows_repomaid_lang_overrides_qt_locale(monkeypatch) -> None:
 
     assert i18n.refresh() == "zh_CN"
     assert _("Auto Clean") == "自动清理"
+
+
+def test_compile_po_bytes_handles_utf8_bom(tmp_path: Path) -> None:
+    po_path = tmp_path / "bom.po"
+    po_content = (
+        'msgid ""\n'
+        'msgstr ""\n'
+        '"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
+        'msgid "Auto Clean"\n'
+        'msgstr "自動清理"\n'
+    )
+    po_path.write_bytes(b"\xef\xbb\xbf" + po_content.encode("utf-8"))
+
+    mo_bytes = i18n.compile_po_bytes(po_path)
+    assert len(mo_bytes) > 0
+
+
+def test_install_qt_translator_loads_for_chinese_and_clears_for_english(qapp: QApplication) -> None:
+    i18n.set_language("zh_TW")
+    translator = i18n.install_qt_translator(qapp)
+    assert translator is not None
+    assert not translator.isEmpty()
+
+    i18n.set_language("en")
+    assert i18n.install_qt_translator(qapp) is None
