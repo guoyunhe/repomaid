@@ -36,6 +36,19 @@ esac
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
 [ -n "$VERSION" ] || die "cannot determine version from pyproject.toml"
 
+# appimage-builder 1.1.0 checks for apt-key even when no repository keys are used.
+if ! need_cmd apt-key; then
+  tools_bin="$BUILD_DIR/tools-bin"
+  mkdir -p "$tools_bin"
+  cat >"$tools_bin/apt-key" <<'SH'
+#!/bin/sh
+echo "error: apt-key is unavailable; use signed-by keyrings instead" >&2
+exit 1
+SH
+  chmod +x "$tools_bin/apt-key"
+  export PATH="$tools_bin:$PATH"
+fi
+
 missing=()
 for cmd in appimage-builder apt-get apt-cache dpkg-deb fakeroot mksquashfs patchelf; do
   need_cmd "$cmd" || missing+=("$cmd")
