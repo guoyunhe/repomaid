@@ -56,7 +56,7 @@ sudo zypper install repomaid
 
 从[发布页面](https://github.com/guoyunhe/repomaid/releases)下载 AppImage。Intel/AMD
 处理器请选择 `x86_64` 版本，ARM64 设备请选择 `aarch64` 版本。AppImage 使用系统的 Python
-3.11 或更高版本以及系统的 PySide6（Qt 6）6.8 或更高版本运行。
+3.11 或更高版本运行，并内置 PySide6 和 Qt 6，无需在系统上安装 PySide6。
 
 ### Windows
 

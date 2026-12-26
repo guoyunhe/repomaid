@@ -1,0 +1,73 @@
+version: 1
+
+script:
+  - rm -rf "$TARGET_APPDIR"
+  - mkdir -p "$TARGET_APPDIR/usr/bin" "$TARGET_APPDIR/usr/lib/repomaid/app/data" "$TARGET_APPDIR/usr/share/applications" "$TARGET_APPDIR/usr/share/metainfo" "$TARGET_APPDIR/usr/share/icons/hicolor/scalable/apps"
+  - make -C "$SOURCE_DIR" mo
+  - cp -R "$SOURCE_DIR/repomaid" "$TARGET_APPDIR/usr/lib/repomaid/app/"
+  - find "$TARGET_APPDIR/usr/lib/repomaid/app/repomaid" -type d -name __pycache__ -prune -exec rm -rf {} +
+  - find "$TARGET_APPDIR/usr/lib/repomaid/app/repomaid" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+  - rm -rf "$TARGET_APPDIR/usr/lib/repomaid/app/repomaid/_breeze"
+  - cp "$SOURCE_DIR/data/me.guoyunhe.repomaid.svg" "$TARGET_APPDIR/usr/lib/repomaid/app/data/"
+  - |
+    for po in "$SOURCE_DIR"/po/*/LC_MESSAGES/*.po; do
+      lang="$(basename "$(dirname "$(dirname "$po")")")"
+      mkdir -p "$TARGET_APPDIR/usr/lib/repomaid/app/repomaid/locale/$lang/LC_MESSAGES"
+      cp "${po%.po}.mo" "$TARGET_APPDIR/usr/lib/repomaid/app/repomaid/locale/$lang/LC_MESSAGES/"
+    done
+  - |
+    version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$SOURCE_DIR/pyproject.toml" | head -n1)"
+    dist_info="$TARGET_APPDIR/usr/lib/repomaid/app/repo_maid-${version}.dist-info"
+    mkdir -p "$dist_info"
+    {
+      echo "Metadata-Version: 2.1"
+      echo "Name: repo-maid"
+      echo "Version: ${version}"
+    } > "$dist_info/METADATA"
+  - cp /usr/bin/env "$TARGET_APPDIR/usr/bin/env"
+  - chmod +x "$TARGET_APPDIR/usr/bin/env"
+  - cp "$SOURCE_DIR/data/me.guoyunhe.repomaid.desktop" "$TARGET_APPDIR/usr/share/applications/"
+  - cp "$SOURCE_DIR/data/me.guoyunhe.repomaid.metainfo.xml" "$TARGET_APPDIR/usr/share/metainfo/"
+  - cp "$SOURCE_DIR/data/me.guoyunhe.repomaid.svg" "$TARGET_APPDIR/usr/share/icons/hicolor/scalable/apps/"
+
+AppDir:
+  app_info:
+    id: me.guoyunhe.repomaid
+    name: Repo Maid
+    icon: me.guoyunhe.repomaid
+    version: "{{ REPOMAID_VERSION }}"
+    exec: usr/bin/env
+    exec_args: "python3 -m repomaid $@"
+
+  apt:
+    arch: "{{ APT_ARCH }}"
+    allow_unauthenticated: true
+    sources:
+      - sourceline: "deb [arch={{ APT_ARCH }} trusted=yes] https://archive.ubuntu.com/ubuntu/ resolute main restricted universe multiverse"
+    include:
+      - python3-pyside6.qtcore
+      - python3-pyside6.qtgui
+      - python3-pyside6.qtsvg
+      - python3-pyside6.qtwidgets
+      - qt6-qpa-plugins
+      - qt6-svg-plugins
+    exclude:
+      - python3*
+      - libpython3*
+
+  files:
+    exclude:
+      - usr/share/doc/*
+      - usr/share/man
+      - usr/share/lintian
+
+  runtime:
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: "${APPDIR}/usr/lib/repomaid/app:${APPDIR}/usr/lib/python3/dist-packages"
+      PYTHONSAFEPATH: "1"
+      QT_PLUGIN_PATH: "${APPDIR}/usr/lib/x86_64-linux-gnu/qt6/plugins:${APPDIR}/usr/lib/aarch64-linux-gnu/qt6/plugins"
+
+AppImage:
+  arch: "{{ APPIMAGE_ARCH }}"
+  file_name: "me.guoyunhe.repomaid-{{ REPOMAID_VERSION }}-linux-{{ APPIMAGE_ARCH }}.AppImage"

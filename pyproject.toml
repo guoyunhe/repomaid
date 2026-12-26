@@ -44,6 +44,7 @@ dev = [
 
 [tool.hatch.build.targets.sdist]
 include = [
+  "/AppImageBuilder.yml",
   "/CHANGELOG.md",
   "/CONTRIBUTING.md",
   "/Makefile",

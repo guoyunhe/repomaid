@@ -85,15 +85,13 @@ To build an AppImage:
 make appimage
 ```
 
-The build script installs missing dependencies with `zypper` on openSUSE and writes
-`dist/me.guoyunhe.repomaid-<version>-linux-<arch>.AppImage`. The AppImage bundles only the Repo
-Maid Python package: it runs with the system `python3` (3.11 or newer) and system PySide6/Qt 6
-(6.8 or newer), which must be installed on the target system. Install PySide6 for your system
-Python first (for example `python3-pyside6` on openSUSE or `python3-pyside6.qtcore
-python3-pyside6.qtgui python3-pyside6.qtwidgets python3-pyside6.qtsvg` on Ubuntu). Use
-`USE_CONTAINER=always` to build inside a podman container (the image defaults to
-`registry.opensuse.org/opensuse/tumbleweed` and can be changed with `CONTAINER_IMAGE`), or
-`USE_CONTAINER=never` to disable the container fallback. Set `SKIP_SMOKE_TEST=1` to skip the
+The build script writes `dist/me.guoyunhe.repomaid-<version>-linux-<arch>.AppImage`. The build
+uses [appimage-builder](https://appimage-builder.readthedocs.io/) and the
+[`AppImageBuilder.yml`](AppImageBuilder.yml) recipe to bundle PySide6 and Qt 6 from the Ubuntu
+`python3-pyside6.*` packages. The AppImage runs with the system `python3` (3.11 or newer) and does
+not require PySide6 to be installed on the target system. Install the build tools first (on Ubuntu
+26.04: `appstream`, `fakeroot`, `gettext`, `make`, `patchelf`, `python3-pip`, `squashfs-tools`,
+and `python3 -m pip install appimage-builder==1.1.0`). Set `SKIP_SMOKE_TEST=1` to skip the
 headless version check of the finished AppImage.
 
 To build a macOS application bundle and DMG (on macOS):
@@ -145,10 +143,11 @@ Make sure the `repomaid` executable is available in `PATH` (for example
 
 ```text
 CONTRIBUTING.md                        Contribution and development guide
+AppImageBuilder.yml                    appimage-builder recipe for the Linux AppImage
 Makefile                               Update .po catalogs, compile .mo files, build AppImage and macOS DMG
 .github/workflows/release.yml          Build AppImage, Windows executable and macOS DMG on release
 scripts/
-  build-appimage.sh                    Build an AppImage using system Python, PySide6 and appimagetool
+  build-appimage.sh                    Build an AppImage with appimage-builder using distro PySide6 packages
   build-macos.py                       Build a macOS app bundle and DMG with PyInstaller
   build-windows.ps1                    Build a standalone Windows executable with Nuitka
   fetch-breeze-assets.py               Fetch KDE Breeze icons for Windows and macOS
