@@ -61,7 +61,7 @@
       <caption xml:lang="zh-TW">主視窗</caption>
       <image>https://raw.githubusercontent.com/guoyunhe/repomaid/main/data/screenshots/main-window-light.jpg</image>
     </screenshot>
-    <screenshot environment="plasma:dark">
+    <screenshot environment="plasma">
       <caption>Main window in dark mode</caption>
       <caption xml:lang="zh-CN">深色模式下的主窗口</caption>
       <caption xml:lang="zh-TW">深色模式下的主視窗</caption>
