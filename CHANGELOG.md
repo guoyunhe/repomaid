@@ -7,10 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-26
+
 ### Added
 
 - AppImage packaging now bundles only the Repo Maid Python package, and launches with the system
   Python 3.11 or newer and system PySide6/Qt 6 (6.8 or newer).
+
+### Changed
+
+- GitHub Actions release builds now use the latest Ubuntu runners (`ubuntu-latest` and
+  `ubuntu-26.04-arm`).
+
+### Fixed
+
+- Windows builds now bundle Qt base translations, and localization handles UTF-8 BOM PO files and
+  `zh-Hant`/`CHT` language codes.
 
 ## [0.5.0] - 2026-12-26
 
@@ -92,7 +104,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the interface responsive during background scanning and size recalculation.
 - Avoid tree header resize stalls caused by `ResizeToContents` during data updates.
 
-[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.6.0
 [0.5.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.5.0
 [0.4.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.4.0
 [0.3.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.3.0
