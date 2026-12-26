@@ -172,6 +172,35 @@ if ($CompiledMoFiles.Count -eq 0) {
     Fail "No compiled .mo files found in '$StageLocaleDir'."
 }
 
+# Stage Qt base translations (for QMessageBox, QFileDialog, QCommandLineParser, etc.)
+$StageQtLocaleDir = Join-Path $StageLocaleDir "qt"
+$CopyQtTranslationsScript = @'
+import shutil
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QLibraryInfo
+
+stage_qt_dir = Path(sys.argv[1])
+qt_trans_dir = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath))
+stage_qt_dir.mkdir(parents=True, exist_ok=True)
+
+copied = 0
+for name in ("qtbase_zh_CN.qm", "qtbase_zh_TW.qm"):
+    src = qt_trans_dir / name
+    if src.is_file():
+        shutil.copy2(src, stage_qt_dir / name)
+        print(f"Staged Qt translation: {src} -> {stage_qt_dir / name}")
+        copied += 1
+
+if copied == 0:
+    raise SystemExit(f"No qtbase_zh_*.qm translations found in {qt_trans_dir}")
+'@
+$CopyQtTranslationsScript | & $Python - $StageQtLocaleDir
+if ($LASTEXITCODE -ne 0) {
+    Fail "Failed to stage Qt base translations."
+}
+
 # 3. Render SVG icon to multi-resolution Windows .ico (PNG-in-ICO, no Pillow required)
 Write-Info "Generating Windows icon (.ico)"
 $SvgIconPath = Join-Path $RootDir "data\$AppId.svg"
@@ -294,6 +323,17 @@ if ($Mode -eq "standalone") {
         Remove-Item -LiteralPath $TargetDir -Recurse -Force
     }
     Copy-Item -LiteralPath $SourceDist -Destination $TargetDir -Recurse
+    $ExpectedLocaleFiles = @(
+        (Join-Path $TargetDir "repomaid\locale\zh_CN\LC_MESSAGES\$AppId.mo"),
+        (Join-Path $TargetDir "repomaid\locale\zh_TW\LC_MESSAGES\$AppId.mo"),
+        (Join-Path $TargetDir "repomaid\locale\qt\qtbase_zh_CN.qm"),
+        (Join-Path $TargetDir "repomaid\locale\qt\qtbase_zh_TW.qm")
+    )
+    foreach ($ExpectedFile in $ExpectedLocaleFiles) {
+        if (-not (Test-Path -LiteralPath $ExpectedFile)) {
+            Fail "Missing expected locale asset in standalone output: $ExpectedFile"
+        }
+    }
     $SmokeExe = Join-Path $TargetDir "repomaid.exe"
     Write-Info "Standalone output created: $TargetDir"
 
