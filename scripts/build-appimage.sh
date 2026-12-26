@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build an AppImage for Repo Maid.
 #
-# The AppImage bundles the Repo Maid Python package and PySide6, but not the
-# CPython interpreter: it runs with the system python3 (3.11 or newer).
+# The AppImage bundles only the Repo Maid Python package. It runs with the
+# system python3 (3.11 or newer) and the system PySide6/Qt 6 (6.8 or newer).
 #
 # On openSUSE missing build dependencies are installed with zypper. When
 # building outside openSUSE, or when local dependencies are unavailable, the
@@ -24,8 +24,6 @@ USE_CONTAINER="${USE_CONTAINER:-auto}"
 IN_CONTAINER="${IN_CONTAINER:-0}"
 CONTAINER_IMAGE="${CONTAINER_IMAGE:-registry.opensuse.org/opensuse/tumbleweed}"
 APPIMAGETOOL_URL="${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${ARCH}.AppImage}"
-# PySide6-Essentials provides the QtCore, QtGui, QtWidgets and QtSvg modules used by Repo Maid.
-PYSIDE6_SPEC="${PYSIDE6_SPEC:-PySide6-Essentials>=6.8}"
 SKIP_SMOKE_TEST="${SKIP_SMOKE_TEST:-0}"
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
@@ -65,8 +63,7 @@ zypper_install() {
 
 dependencies_ready() {
   need_cmd make && need_cmd msgfmt && need_cmd curl && need_cmd objdump && need_cmd file &&
-    need_cmd "$PYTHON" && "$PYTHON" -c 'import PySide6' >/dev/null 2>&1 &&
-    "$PYTHON" -m pip --version >/dev/null 2>&1
+    need_cmd "$PYTHON" && "$PYTHON" -c 'import PySide6, PySide6.QtSvg' >/dev/null 2>&1
 }
 
 install_dependencies_zypper() {
@@ -91,17 +88,9 @@ install_dependencies_zypper() {
   pyver="$("$PYTHON" -c 'import sys; print(f"python{sys.version_info[0]}{sys.version_info[1]}")')"
 
   local pkg
-  if ! "$PYTHON" -c 'import PySide6' >/dev/null 2>&1; then
+  if ! "$PYTHON" -c 'import PySide6, PySide6.QtSvg' >/dev/null 2>&1; then
     pkg="$(python_packages "$pyver" pyside6)" || {
       echo "error: no PySide6 package found for $pyver" >&2
-      return 1
-    }
-    zypper_install "$pkg" || return 1
-  fi
-
-  if ! "$PYTHON" -m pip --version >/dev/null 2>&1; then
-    pkg="$(python_packages "$pyver" pip)" || {
-      echo "error: no pip package found for $pyver" >&2
       return 1
     }
     zypper_install "$pkg" || return 1
@@ -138,7 +127,6 @@ run_in_container() {
     -e ARCH="$ARCH" \
     -e SKIP_SMOKE_TEST="$SKIP_SMOKE_TEST" \
     -e APPIMAGETOOL_URL="$APPIMAGETOOL_URL" \
-    -e PYSIDE6_SPEC="$PYSIDE6_SPEC" \
     "$CONTAINER_IMAGE" \
     bash "$ROOT_DIR/scripts/build-appimage.sh"
 }
@@ -180,12 +168,10 @@ PY
 assemble_appdir() {
   info "Assembling AppDir"
   local app_dir="$APPDIR/usr/lib/repomaid/app"
-  local site_packages="$APPDIR/usr/lib/repomaid/site-packages"
 
   mkdir -p \
     "$APPDIR/usr/bin" \
     "$app_dir/data" \
-    "$site_packages" \
     "$APPDIR/usr/share/applications" \
     "$APPDIR/usr/share/metainfo" \
     "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
@@ -224,17 +210,6 @@ if __name__ == "__main__":
     raise SystemExit(main())
 PY
 
-  info "Installing Python dependencies into AppDir"
-  # Select wheels compatible with the minimum system Python version (3.11).
-  "$PYTHON" -m pip install \
-    --disable-pip-version-check \
-    --no-compile \
-    --only-binary=:all: \
-    --python-version 3.11 \
-    --quiet \
-    --target "$site_packages" \
-    "$PYSIDE6_SPEC"
-
   install -m644 "data/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
   install -m644 "data/$APP_ID.desktop" "$APPDIR/usr/share/applications/$APP_ID.desktop"
   install -m644 "data/$APP_ID.metainfo.xml" "$APPDIR/usr/share/metainfo/$APP_ID.appdata.xml"
@@ -270,7 +245,11 @@ if ! "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11)
   echo "error: Repo Maid requires Python 3.11 or newer" >&2
   exit 1
 fi
-export PYTHONPATH="$APPDIR/usr/lib/repomaid/app:$APPDIR/usr/lib/repomaid/site-packages${PYTHONPATH:+:$PYTHONPATH}"
+if ! "$PYTHON" -c 'import PySide6, PySide6.QtWidgets; version = tuple(int(part) for part in PySide6.__version__.split(".")[:2]); raise SystemExit(0 if version >= (6, 8) else 1)' >/dev/null 2>&1; then
+  echo "error: Repo Maid requires PySide6 6.8 or newer for $PYTHON" >&2
+  exit 1
+fi
+export PYTHONPATH="$APPDIR/usr/lib/repomaid/app${PYTHONPATH:+:$PYTHONPATH}"
 exec "$PYTHON" "$APPDIR/usr/lib/repomaid/app/launch.py" "$@"
 EOF
   chmod +x "$APPDIR/usr/bin/repomaid"

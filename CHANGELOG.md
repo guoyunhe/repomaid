@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- AppImage packaging now bundles the Repo Maid Python package and PySide6 Essentials instead of
-  a Python runtime, and launches with the system Python 3.11 or newer.
+- AppImage packaging now bundles only the Repo Maid Python package, and launches with the system
+  Python 3.11 or newer and system PySide6/Qt 6 (6.8 or newer).
 
 ## [0.5.0] - 2026-12-26
 
