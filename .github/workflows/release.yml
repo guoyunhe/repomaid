@@ -78,7 +78,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
-        run: gh release upload "$RELEASE_TAG" dist/*-${{ matrix.arch }}.AppImage --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "$RELEASE_TAG" dist/*-linux-${{ matrix.arch }}.AppImage --repo "$GITHUB_REPOSITORY" --clobber
 
   windows-exe:
     name: Windows executable (${{ matrix.arch }})

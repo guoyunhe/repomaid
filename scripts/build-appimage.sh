@@ -263,7 +263,7 @@ package_appimage() {
   fi
 
   info "Building AppImage"
-  local output="$DIST_DIR/${APP_ID}-${VERSION}-${ARCH}.AppImage"
+  local output="$DIST_DIR/${APP_ID}-${VERSION}-linux-${ARCH}.AppImage"
   mkdir -p "$DIST_DIR"
   rm -f "$output"
 

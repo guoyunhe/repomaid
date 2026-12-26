@@ -86,7 +86,7 @@ make appimage
 ```
 
 The build script installs missing dependencies with `zypper` on openSUSE and writes
-`dist/me.guoyunhe.repomaid-<version>-<arch>.AppImage`. Use `USE_CONTAINER=always` to build inside
+`dist/me.guoyunhe.repomaid-<version>-linux-<arch>.AppImage`. Use `USE_CONTAINER=always` to build inside
 a podman container (the image defaults to
 `registry.opensuse.org/opensuse/tumbleweed` and can be changed with
 `CONTAINER_IMAGE`), or `USE_CONTAINER=never` to disable the container fallback. Set
@@ -110,9 +110,9 @@ or `--no-fetch-breeze` to require previously fetched icons.
 Publishing a GitHub release runs the `Release` workflow in
 `.github/workflows/release.yml`. It builds:
 
-- `me.guoyunhe.repomaid-<version>-x86_64.AppImage` on Ubuntu 22.04 with
+- `me.guoyunhe.repomaid-<version>-linux-x86_64.AppImage` on Ubuntu 22.04 with
   `scripts/build-appimage.sh`
-- `me.guoyunhe.repomaid-<version>-aarch64.AppImage` on Ubuntu 24.04 ARM with
+- `me.guoyunhe.repomaid-<version>-linux-aarch64.AppImage` on Ubuntu 24.04 ARM with
   `scripts/build-appimage.sh`
 - `me.guoyunhe.repomaid-<version>-win-x64.exe` on Windows with
   `scripts/build-windows.ps1 -Mode onefile`
