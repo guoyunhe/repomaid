@@ -93,6 +93,11 @@
     <keyword>cleanup</keyword>
   </keywords>
   <releases>
+    <release version="0.5.0" date="2026-12-26">
+      <description>
+        <p>ARM64 release builds and standard Qt configuration and cache paths.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-26">
       <description>
         <p>macOS packaging and macOS platform conventions.</p>

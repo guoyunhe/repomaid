@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 ### Added
 
 - GitHub Actions release workflow now builds and attaches Linux `aarch64` AppImages and
@@ -85,7 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the interface responsive during background scanning and size recalculation.
 - Avoid tree header resize stalls caused by `ResizeToContents` during data updates.
 
-[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.5.0
 [0.4.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.4.0
 [0.3.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.3.0
 [0.2.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.2.0
