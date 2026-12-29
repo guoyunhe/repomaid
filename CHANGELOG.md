@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
 ### Added
 
 - Language detection respects `.gitignore` and `.gitattributes` (including `linguist-*`
@@ -134,7 +136,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the interface responsive during background scanning and size recalculation.
 - Avoid tree header resize stalls caused by `ResizeToContents` during data updates.
 
-[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/guoyunhe/repomaid/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.8.0
 [0.7.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.7.0
 [0.6.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.6.0
 [0.5.0]: https://github.com/guoyunhe/repomaid/releases/tag/v0.5.0

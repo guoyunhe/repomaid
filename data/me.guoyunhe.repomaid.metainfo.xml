@@ -93,6 +93,11 @@
     <keyword>cleanup</keyword>
   </keywords>
   <releases>
+    <release version="0.8.0" date="2026-12-29">
+      <description>
+        <p>Language detection follows .gitignore and .gitattributes, Dart/Flutter dependency folders are cleaned, and the AppImage bundles Python, PySide6 and Qt 6.</p>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-12-27">
       <description>
         <p>AppImage bundles PySide6 bindings and uses system Python, Qt 6 and PySide6 when available.</p>
