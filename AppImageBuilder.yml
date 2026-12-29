@@ -2,7 +2,7 @@ version: 1
 
 script:
   - rm -rf "$TARGET_APPDIR"
-  - mkdir -p "$TARGET_APPDIR/usr/bin" "$TARGET_APPDIR/usr/lib/repomaid/app/data" "$TARGET_APPDIR/usr/share/applications" "$TARGET_APPDIR/usr/share/metainfo" "$TARGET_APPDIR/usr/share/icons/hicolor/scalable/apps"
+  - mkdir -p "$TARGET_APPDIR/usr/bin" "$TARGET_APPDIR/usr/lib/repomaid/app/data" "$TARGET_APPDIR/usr/lib/repomaid/site-packages" "$TARGET_APPDIR/usr/share/applications" "$TARGET_APPDIR/usr/share/metainfo" "$TARGET_APPDIR/usr/share/icons/hicolor/scalable/apps"
   - make -C "$SOURCE_DIR" mo
   - cp -R "$SOURCE_DIR/repomaid" "$TARGET_APPDIR/usr/lib/repomaid/app/"
   - find "$TARGET_APPDIR/usr/lib/repomaid/app/repomaid" -type d -name __pycache__ -prune -exec rm -rf {} +
@@ -15,6 +15,14 @@ script:
       mkdir -p "$TARGET_APPDIR/usr/lib/repomaid/app/repomaid/locale/$lang/LC_MESSAGES"
       cp "${po%.po}.mo" "$TARGET_APPDIR/usr/lib/repomaid/app/repomaid/locale/$lang/LC_MESSAGES/"
     done
+  - |
+    python3 -m pip install \
+      --disable-pip-version-check \
+      --no-compile \
+      --no-user \
+      --only-binary=:all: \
+      --target "$TARGET_APPDIR/usr/lib/repomaid/site-packages" \
+      "PySide6-Essentials>=6.8"
   - |
     version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$SOURCE_DIR/pyproject.toml" | head -n1)"
     dist_info="$TARGET_APPDIR/usr/lib/repomaid/app/repo_maid-${version}.dist-info"
@@ -29,7 +37,6 @@ script:
   - cp "$SOURCE_DIR/data/me.guoyunhe.repomaid.desktop" "$TARGET_APPDIR/usr/share/applications/"
   - cp "$SOURCE_DIR/data/me.guoyunhe.repomaid.metainfo.xml" "$TARGET_APPDIR/usr/share/metainfo/"
   - cp "$SOURCE_DIR/data/me.guoyunhe.repomaid.svg" "$TARGET_APPDIR/usr/share/icons/hicolor/scalable/apps/"
-  - python3 "$SOURCE_DIR/scripts/deploy-appimage-apt.py" "$TARGET_APPDIR" "{{ APT_ARCH }}"
 
 AppDir:
   app_info:
@@ -40,6 +47,94 @@ AppDir:
     exec: usr/bin/env
     exec_args: "repomaid $@"
 
+  files:
+    exclude:
+      - usr/lib/repomaid/site-packages/bin
+      - usr/lib/repomaid/site-packages/pyside6_essentials-*.dist-info/sboms
+      - usr/lib/repomaid/site-packages/shiboken6-*.dist-info/sboms
+      - usr/lib/repomaid/site-packages/PySide6/assistant
+      - usr/lib/repomaid/site-packages/PySide6/designer
+      - usr/lib/repomaid/site-packages/PySide6/doc
+      - usr/lib/repomaid/site-packages/PySide6/glue
+      - usr/lib/repomaid/site-packages/PySide6/include
+      - usr/lib/repomaid/site-packages/PySide6/lib
+      - usr/lib/repomaid/site-packages/PySide6/lrelease
+      - usr/lib/repomaid/site-packages/PySide6/linguist
+      - usr/lib/repomaid/site-packages/PySide6/lupdate
+      - usr/lib/repomaid/site-packages/PySide6/qmlformat
+      - usr/lib/repomaid/site-packages/PySide6/qmllint
+      - usr/lib/repomaid/site-packages/PySide6/qmlls
+      - usr/lib/repomaid/site-packages/PySide6/scripts
+      - usr/lib/repomaid/site-packages/PySide6/support
+      - usr/lib/repomaid/site-packages/PySide6/svgtoqml
+      - usr/lib/repomaid/site-packages/PySide6/typesystems
+      - usr/lib/repomaid/site-packages/PySide6/libpyside6qml.abi3.so*
+      - usr/lib/repomaid/site-packages/PySide6/*.pyi
+      - usr/lib/repomaid/site-packages/PySide6/QtConcurrent.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtDesigner.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtHelp.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtLabsStyleKit.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtNetwork.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtOpenGL.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtOpenGLWidgets.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtPrintSupport.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtQml.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtQmlFeatures.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtQuick.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtQuickControls2.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtQuickTest.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtQuickWidgets.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtSql.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtTest.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtUiTools.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/QtXml.abi3.so
+      - usr/lib/repomaid/site-packages/PySide6/Qt/libexec
+      - usr/lib/repomaid/site-packages/PySide6/Qt/metatypes
+      - usr/lib/repomaid/site-packages/PySide6/Qt/qml
+      - usr/lib/repomaid/site-packages/PySide6/Qt/translations/assistant_*.qm
+      - usr/lib/repomaid/site-packages/PySide6/Qt/translations/designer_*.qm
+      - usr/lib/repomaid/site-packages/PySide6/Qt/translations/linguist_*.qm
+      - usr/lib/repomaid/site-packages/PySide6/Qt/translations/qt_*.qm
+      - usr/lib/repomaid/site-packages/PySide6/Qt/translations/qtdeclarative_*.qm
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/designer
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/egldeviceintegrations
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/generic
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/networkinformation
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/imageformats/libqpdf.so
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/printsupport
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/qmltooling
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/sqldrivers
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/tls
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/vectorimageformats
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/wayland-graphics-integration-server
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/platforms/libqeglfs.so
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/platforms/libqlinuxfb.so
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/platforms/libqminimalegl.so
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/platforms/libqvkkhrdisplay.so
+      - usr/lib/repomaid/site-packages/PySide6/Qt/plugins/platforms/libqvnc.so
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Concurrent.so*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Designer*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6EglFS*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6EglFs*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Help.so*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Labs*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Lottie*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Network.so*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6OpenGLWidgets.so*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6PrintSupport.so*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Qml*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Quick*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Sql.so*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Test.so*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6UiTools.so*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6WaylandCompositor*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6WaylandEgl*
+      - usr/lib/repomaid/site-packages/PySide6/Qt/lib/libQt6Xml.so*
+      - usr/lib/repomaid/site-packages/shiboken6/include
+      - usr/lib/repomaid/site-packages/shiboken6/lib
+      - usr/lib/repomaid/site-packages/shiboken6/*.pyi
+
   # AppRun strips its environment for executables outside the bundle, so the
   # launcher uses a relative shebang resolved inside the runtime directory.
   after_runtime:
@@ -48,49 +143,6 @@ AppDir:
     - |
       cat > "$TARGET_APPDIR/usr/bin/repomaid" <<'EOF'
       #!./python3
-      import sys
-      from pathlib import Path
-
-      APP_DIR = Path(__file__).resolve().parent.parent / "lib" / "repomaid" / "app"
-      BINDINGS_DIR = (
-          Path(__file__).resolve().parent.parent / "lib" / "python3" / "dist-packages"
-      )
-
-
-      def load_pyside6():
-          import PySide6
-          from PySide6 import QtCore, QtGui, QtSvg, QtWidgets  # noqa: F401
-
-          version = tuple(int(part) for part in PySide6.__version__.split(".")[:2])
-          if version < (6, 8):
-              raise ImportError(f"PySide6 {PySide6.__version__} is older than 6.8")
-
-
-      def clear_pyside6_modules():
-          for name in list(sys.modules):
-              if name.split(".", 1)[0] in {"PySide6", "shiboken6"}:
-                  del sys.modules[name]
-
-
-      sys.path.insert(0, str(APP_DIR))
-      try:
-          load_pyside6()
-      except Exception as system_error:
-          clear_pyside6_modules()
-          sys.path.insert(0, str(BINDINGS_DIR))
-          try:
-              load_pyside6()
-          except Exception as bundled_error:
-              print(
-                  "error: Repo Maid could not load PySide6 with the system Qt 6 installation.\n"
-                  f"system PySide6: {system_error}\n"
-                  f"bundled PySide6: {bundled_error}\n"
-                  "Install PySide6 for your system Python (for example python3-pyside6), "
-                  "or install a Qt 6 installation compatible with the bundled PySide6 bindings.",
-                  file=sys.stderr,
-              )
-              raise SystemExit(1)
-
       from repomaid.app import main
 
       if __name__ == "__main__":
@@ -101,7 +153,9 @@ AppDir:
   runtime:
     env:
       PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: "${APPDIR}/usr/lib/repomaid/app:${APPDIR}/usr/lib/repomaid/site-packages"
       PYTHONSAFEPATH: "1"
+      QT_PLUGIN_PATH: "${APPDIR}/usr/lib/repomaid/site-packages/PySide6/Qt/plugins"
       # Use the host glibc instead of AppRun's bundled glibc runtime.
       APPDIR_LIBC_VERSION: "0.0"
 

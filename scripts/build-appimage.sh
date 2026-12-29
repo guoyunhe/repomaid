@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build an AppImage for Repo Maid with appimage-builder.
 #
-# The AppImage bundles PySide6/Qt 6 from the Ubuntu Python packages
-# (python3-pyside6.*) and runs with the system python3 (3.11 or newer).
+# The AppImage bundles PySide6-Essentials, including its Qt 6 libraries and
+# plugins, and runs with the system python3 (3.11 or newer).
 
 set -euo pipefail
 
@@ -22,11 +22,9 @@ need_cmd() { command -v "$1" >/dev/null 2>&1; }
 case "$ARCH" in
   x86_64|amd64)
     ARCH=x86_64
-    APT_ARCH=amd64
     ;;
   aarch64|arm64)
     ARCH=aarch64
-    APT_ARCH=arm64
     ;;
   *)
     die "unsupported architecture: $ARCH"
@@ -37,12 +35,14 @@ VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
 [ -n "$VERSION" ] || die "cannot determine version from pyproject.toml"
 
 missing=()
-for cmd in appimage-builder apt-cache apt-get dpkg-deb fakeroot mksquashfs patchelf python3; do
+for cmd in appimage-builder fakeroot mksquashfs patchelf python3; do
   need_cmd "$cmd" || missing+=("$cmd")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
   die "missing build dependencies: ${missing[*]} (install appimage-builder, fakeroot, squashfs-tools and patchelf)"
 fi
+python3 -m pip --version >/dev/null 2>&1 ||
+  die "python3 pip is required to install PySide6-Essentials into the AppImage"
 
 if need_cmd appstreamcli; then
   info "Validating AppStream metadata"
@@ -51,7 +51,6 @@ fi
 
 export REPOMAID_VERSION="$VERSION"
 export APPIMAGE_ARCH="$ARCH"
-export APT_ARCH
 
 output="$DIST_DIR/${APP_ID}-${VERSION}-linux-${ARCH}.AppImage"
 built="$ROOT_DIR/${APP_ID}-${VERSION}-linux-${ARCH}.AppImage"

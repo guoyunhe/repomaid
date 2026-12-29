@@ -87,16 +87,16 @@ make appimage
 
 The build script writes `dist/me.guoyunhe.repomaid-<version>-linux-<arch>.AppImage`. The build
 uses [appimage-builder](https://appimage-builder.readthedocs.io/) and the
-[`AppImageBuilder.yml`](AppImageBuilder.yml) recipe to bundle PySide6 Python bindings (not Qt
-libraries) from the Ubuntu `python3-pyside6.*` packages. The AppImage runs with the system
-`python3` (3.11 or newer) and system Qt 6. It uses system PySide6 when available, otherwise the
-bundled PySide6 6.10 bindings require a compatible system Qt 6 (for example Ubuntu 26.04). Install
-the build tools and Qt 6 runtime packages for the smoke test first (on Ubuntu 26.04: `appstream`,
-`binutils`, `ca-certificates`, `fakeroot`, `gettext`, `gtk-update-icon-cache`, `libglib2.0-bin`,
-`libqt6core6t64`, `libqt6gui6`, `libqt6svg6`, `libqt6widgets6`, `make`, `patchelf`, `python3-pip`,
-`qt6-qpa-plugins`, `qt6-svg-plugins`, `squashfs-tools`, and
-`python3 -m pip install appimage-builder==1.1.0`). Set `SKIP_SMOKE_TEST=1` to skip the headless
-version check of the finished AppImage.
+[`AppImageBuilder.yml`](AppImageBuilder.yml) recipe to bundle PySide6-Essentials, including its Qt 6
+libraries and plugins, into the AppDir. The AppImage runs with the system `python3` (3.11 or newer)
+and does not require PySide6 or Qt 6 on the target system. Install the build tools and runtime
+libraries for the smoke test first (on Ubuntu 26.04: `appstream`, `binutils`, `ca-certificates`,
+`fakeroot`, `gettext`, `gtk-update-icon-cache`, `libdbus-1-3`, `libegl1`, `libfontconfig1`,
+`libgl1`, `libglib2.0-bin`, `libx11-xcb1`, `libxcb-cursor0`, `libxcb-icccm4`, `libxcb-image0`,
+`libxcb-keysyms1`, `libxcb-randr0`, `libxcb-render-util0`, `libxcb-shape0`, `libxcb-xinerama0`,
+`libxcb-xkb1`, `libxkbcommon-x11-0`, `libxkbcommon0`, `make`, `patchelf`, `python3`, `python3-pip`,
+`squashfs-tools`, and `python3 -m pip install appimage-builder==1.1.0`). Set `SKIP_SMOKE_TEST=1` to
+skip the headless version check of the finished AppImage.
 
 To build a macOS application bundle and DMG (on macOS):
 
@@ -151,8 +151,7 @@ AppImageBuilder.yml                    appimage-builder recipe for the Linux App
 Makefile                               Update .po catalogs, compile .mo files, build AppImage and macOS DMG
 .github/workflows/release.yml          Build AppImage, Windows executable and macOS DMG on release
 scripts/
-  build-appimage.sh                    Build an AppImage with appimage-builder using distro PySide6 packages
-  deploy-appimage-apt.py               Deploy PySide6 bindings into the AppImage AppDir
+  build-appimage.sh                    Build an AppImage with appimage-builder using PySide6-Essentials
   build-macos.py                       Build a macOS app bundle and DMG with PyInstaller
   build-windows.ps1                    Build a standalone Windows executable with Nuitka
   fetch-breeze-assets.py               Fetch KDE Breeze icons for Windows and macOS

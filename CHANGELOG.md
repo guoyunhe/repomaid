@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- AppImage packaging now bundles PySide6-Essentials, including its Qt 6 libraries and plugins, so
+  it no longer depends on system Qt or PySide. It still runs with system Python 3.11 or newer.
+
 ## [0.7.0] - 2026-12-27
 
 ### Changed
