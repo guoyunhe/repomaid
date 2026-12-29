@@ -103,9 +103,9 @@ AppDir:
         mkdir -p "$TARGET_APPDIR/runtime/compat/lib64"
         ln -sfn ../usr/lib64/ld-linux-x86-64.so.2 "$TARGET_APPDIR/runtime/compat/lib64/ld-linux-x86-64.so.2"
       fi
-      if [ -e "$TARGET_APPDIR/runtime/compat/usr/lib/ld-linux-aarch64.so.1" ]; then
+      if [ -e "$TARGET_APPDIR/runtime/compat/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1" ]; then
         mkdir -p "$TARGET_APPDIR/runtime/compat/lib"
-        ln -sfn ../usr/lib/ld-linux-aarch64.so.1 "$TARGET_APPDIR/runtime/compat/lib/ld-linux-aarch64.so.1"
+        ln -sfn ../usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 "$TARGET_APPDIR/runtime/compat/lib/ld-linux-aarch64.so.1"
       fi
 
   runtime:
