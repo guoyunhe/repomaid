@@ -87,6 +87,26 @@ def test_scan_folder_tree_records_dependency_size(tmp_path: Path) -> None:
     assert repository.size == 3172
 
 
+def test_scan_folder_tree_records_dart_dependency_size(tmp_path: Path) -> None:
+    repo = tmp_path / "dart_repo"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "lib").mkdir()
+    (repo / "lib" / "main.dart").write_bytes(b"x" * 100)
+    (repo / ".dart_tool" / "build").mkdir(parents=True)
+    (repo / ".dart_tool" / "build" / "cache.bin").write_bytes(b"x" * 1024)
+    (repo / ".pub-cache" / "hosted").mkdir(parents=True)
+    (repo / ".pub-cache" / "hosted" / "pkg.bin").write_bytes(b"x" * 512)
+    (repo / ".pub").mkdir()
+    (repo / ".pub" / "state.bin").write_bytes(b"x" * 256)
+
+    tree = scan_folder_tree(tmp_path)
+
+    assert isinstance(tree, RepositoryFolder)
+    repository = tree.children[0]
+    assert repository.deps_size == 1792
+    assert repository.size == 1892
+
+
 def test_directory_size_handles_long_paths(tmp_path: Path) -> None:
     current = windows_long_path(tmp_path)
     for _ in range(10):

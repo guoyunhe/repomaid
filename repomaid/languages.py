@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from os import scandir
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from repomaid.git import filter_gitattributes_excluded, list_unignored_files
 from repomaid.repositories import DEPENDENCY_FOLDER_NAMES
 
 EXTENSION_LANGUAGES = {
@@ -85,10 +86,34 @@ def _should_skip_directory(name: str) -> bool:
     return name.startswith(".") or name in DEPENDENCY_FOLDER_NAMES
 
 
-def detect_main_language(repository: Path) -> str:
-    """Detect the dominant programming language by file extension and total bytes."""
-    totals: dict[str, int] = {}
-    counts: dict[str, int] = {}
+def _iter_git_source_files(repository: Path) -> list[tuple[Path, str]] | None:
+    rel_paths = list_unignored_files(repository)
+    if rel_paths is None:
+        return None
+
+    candidates: list[tuple[str, str]] = []
+    for rel_path in rel_paths:
+        pure_path = PurePosixPath(rel_path)
+        if any(_should_skip_directory(part) for part in pure_path.parts[:-1]):
+            continue
+        language = EXTENSION_LANGUAGES.get(pure_path.suffix.lower())
+        if language is None:
+            continue
+        candidates.append((rel_path, language))
+
+    if not candidates:
+        return []
+
+    kept_paths = set(filter_gitattributes_excluded(repository, [path for path, _ in candidates]))
+    return [
+        (repository / rel_path, language)
+        for rel_path, language in candidates
+        if rel_path in kept_paths
+    ]
+
+
+def _iter_directory_source_files(repository: Path) -> list[tuple[Path, str]]:
+    files: list[tuple[Path, str]] = []
 
     def visit(directory: Path) -> None:
         try:
@@ -105,15 +130,34 @@ def detect_main_language(repository: Path) -> str:
                 elif entry.is_file(follow_symlinks=False):
                     extension = Path(entry.name).suffix.lower()
                     language = EXTENSION_LANGUAGES.get(extension)
-                    if language is None:
-                        continue
-                    size = entry.stat(follow_symlinks=False).st_size
-                    totals[language] = totals.get(language, 0) + size
-                    counts[language] = counts.get(language, 0) + 1
+                    if language is not None:
+                        files.append((Path(entry.path), language))
             except OSError:
                 continue
 
     visit(repository)
+    return files
+
+
+def detect_main_language(repository: Path) -> str:
+    """Detect the dominant programming language by file extension and total bytes."""
+    totals: dict[str, int] = {}
+    counts: dict[str, int] = {}
+
+    source_files = _iter_git_source_files(repository)
+    if source_files is None:
+        source_files = _iter_directory_source_files(repository)
+
+    for file_path, language in source_files:
+        try:
+            if file_path.is_symlink() or not file_path.is_file():
+                continue
+            size = file_path.stat().st_size
+        except OSError:
+            continue
+        totals[language] = totals.get(language, 0) + size
+        counts[language] = counts.get(language, 0) + 1
+
     if not totals:
         return ""
     return min(
