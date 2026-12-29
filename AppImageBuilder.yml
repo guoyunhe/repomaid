@@ -95,17 +95,24 @@ AppDir:
       - usr/share/qt6/translations/qt_*.qm
       - usr/share/qt6/translations/qtdeclarative_*.qm
 
-  # Ubuntu uses a merged-/usr layout, so the bundled glibc loader ends up under
-  # runtime/compat/usr/lib64 while patched executables request lib64/ld-linux-*.
+  # Ubuntu uses a merged-/usr layout, while the bundled glibc loader may stay in
+  # AppDir/usr/lib* or move under runtime/compat. Recreate the top-level linker
+  # path requested by patched executables (lib64 or lib).
   after_runtime:
     - |
       if [ -e "$TARGET_APPDIR/runtime/compat/usr/lib64/ld-linux-x86-64.so.2" ]; then
         mkdir -p "$TARGET_APPDIR/runtime/compat/lib64"
         ln -sfn ../usr/lib64/ld-linux-x86-64.so.2 "$TARGET_APPDIR/runtime/compat/lib64/ld-linux-x86-64.so.2"
+      elif [ -e "$TARGET_APPDIR/usr/lib64/ld-linux-x86-64.so.2" ]; then
+        mkdir -p "$TARGET_APPDIR/runtime/compat/lib64"
+        ln -sfn ../../../usr/lib64/ld-linux-x86-64.so.2 "$TARGET_APPDIR/runtime/compat/lib64/ld-linux-x86-64.so.2"
       fi
       if [ -e "$TARGET_APPDIR/runtime/compat/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1" ]; then
         mkdir -p "$TARGET_APPDIR/runtime/compat/lib"
         ln -sfn ../usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 "$TARGET_APPDIR/runtime/compat/lib/ld-linux-aarch64.so.1"
+      elif [ -e "$TARGET_APPDIR/usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1" ]; then
+        mkdir -p "$TARGET_APPDIR/runtime/compat/lib"
+        ln -sfn ../../../usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 "$TARGET_APPDIR/runtime/compat/lib/ld-linux-aarch64.so.1"
       fi
 
   runtime:
