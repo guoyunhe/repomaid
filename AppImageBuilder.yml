@@ -95,6 +95,19 @@ AppDir:
       - usr/share/qt6/translations/qt_*.qm
       - usr/share/qt6/translations/qtdeclarative_*.qm
 
+  # Ubuntu uses a merged-/usr layout, so the bundled glibc loader ends up under
+  # runtime/compat/usr/lib64 while patched executables request lib64/ld-linux-*.
+  after_runtime:
+    - |
+      if [ -e "$TARGET_APPDIR/runtime/compat/usr/lib64/ld-linux-x86-64.so.2" ]; then
+        mkdir -p "$TARGET_APPDIR/runtime/compat/lib64"
+        ln -sfn ../usr/lib64/ld-linux-x86-64.so.2 "$TARGET_APPDIR/runtime/compat/lib64/ld-linux-x86-64.so.2"
+      fi
+      if [ -e "$TARGET_APPDIR/runtime/compat/usr/lib/ld-linux-aarch64.so.1" ]; then
+        mkdir -p "$TARGET_APPDIR/runtime/compat/lib"
+        ln -sfn ../usr/lib/ld-linux-aarch64.so.1 "$TARGET_APPDIR/runtime/compat/lib/ld-linux-aarch64.so.1"
+      fi
+
   runtime:
     env:
       PYTHONDONTWRITEBYTECODE: "1"
