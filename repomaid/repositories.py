@@ -41,6 +41,9 @@ DEPENDENCY_FOLDER_NAMES = frozenset(
         "venv",
         ".tox",
         ".nox",
+        ".dart_tool",
+        ".pub-cache",
+        ".pub",
     }
 )
 
