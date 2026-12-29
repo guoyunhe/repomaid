@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build an AppImage for Repo Maid with appimage-builder.
 #
-# The AppImage bundles PySide6-Essentials, including its Qt 6 libraries and
-# plugins, and runs with the system python3 (3.11 or newer).
+# The AppImage bundles Python, PySide6 and Qt 6 from the Ubuntu packages
+# (python3, python3-pyside6.* and qt6-* plugins).
 
 set -euo pipefail
 
@@ -22,9 +22,11 @@ need_cmd() { command -v "$1" >/dev/null 2>&1; }
 case "$ARCH" in
   x86_64|amd64)
     ARCH=x86_64
+    APT_ARCH=amd64
     ;;
   aarch64|arm64)
     ARCH=aarch64
+    APT_ARCH=arm64
     ;;
   *)
     die "unsupported architecture: $ARCH"
@@ -34,15 +36,26 @@ esac
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n1)"
 [ -n "$VERSION" ] || die "cannot determine version from pyproject.toml"
 
+# appimage-builder 1.1.0 checks for apt-key even when no repository keys are used.
+if ! need_cmd apt-key; then
+  tools_bin="$BUILD_DIR/tools-bin"
+  mkdir -p "$tools_bin"
+  cat >"$tools_bin/apt-key" <<'SH'
+#!/bin/sh
+echo "error: apt-key is unavailable; use signed-by keyrings instead" >&2
+exit 1
+SH
+  chmod +x "$tools_bin/apt-key"
+  export PATH="$tools_bin:$PATH"
+fi
+
 missing=()
-for cmd in appimage-builder fakeroot mksquashfs patchelf python3; do
+for cmd in appimage-builder apt-cache apt-get dpkg-deb fakeroot make mksquashfs patchelf; do
   need_cmd "$cmd" || missing+=("$cmd")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
-  die "missing build dependencies: ${missing[*]} (install appimage-builder, fakeroot, squashfs-tools and patchelf)"
+  die "missing build dependencies: ${missing[*]} (install appimage-builder, fakeroot, make, squashfs-tools and patchelf on an apt-based system)"
 fi
-python3 -m pip --version >/dev/null 2>&1 ||
-  die "python3 pip is required to install PySide6-Essentials into the AppImage"
 
 if need_cmd appstreamcli; then
   info "Validating AppStream metadata"
@@ -51,6 +64,7 @@ fi
 
 export REPOMAID_VERSION="$VERSION"
 export APPIMAGE_ARCH="$ARCH"
+export APT_ARCH
 
 output="$DIST_DIR/${APP_ID}-${VERSION}-linux-${ARCH}.AppImage"
 built="$ROOT_DIR/${APP_ID}-${VERSION}-linux-${ARCH}.AppImage"

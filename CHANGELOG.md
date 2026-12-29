@@ -7,10 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Language detection respects `.gitignore` and `.gitattributes` (including `linguist-*`
+  attributes) in Git repositories, falling back to directory scanning outside Git.
+- Dart/Flutter dependency folders (`.dart_tool`, `.pub-cache`, `.pub`) are included in
+  dependency size calculations and cleanup previews.
+
 ### Changed
 
-- AppImage packaging now bundles PySide6-Essentials, including its Qt 6 libraries and plugins, so
-  it no longer depends on system Qt or PySide. It still runs with system Python 3.11 or newer.
+- AppImage packaging now bundles Python, PySide6 and Qt 6 from Ubuntu packages, so it no longer
+  depends on system Python, Qt or PySide.
+
+### Fixed
+
+- Dart/Flutter repositories with ignored build outputs or vendored/generated files are no longer
+  misdetected as C.
 
 ## [0.7.0] - 2026-12-27
 
